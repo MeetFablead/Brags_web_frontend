@@ -1,0 +1,149 @@
+import { cn } from '@/lib/cn'
+import { useAppDispatch, useAppSelector } from '@/store'
+import { addToBasket } from '@/store/basketSlice'
+import { toggleWishlist } from '@/store/wishlistSlice'
+import type { CallToAction, Listing } from '@/types/catalogue'
+import { ExternalLink, Heart, Play } from 'lucide-react'
+import { Link } from 'react-router-dom'
+
+const CTA_LABEL: Record<CallToAction, string> = {
+  shop: 'Add to Basket',
+  book: 'Book Now',
+  enquire: 'Enquire Now',
+  website: 'View Website',
+}
+
+function formatPrice(listing: Listing) {
+  const { price, priceMode, currency, subLabel } = listing
+
+  if (priceMode === 'on-application') return 'Price on application'
+  if (priceMode === 'hidden') return subLabel ?? ''
+  if (price === undefined) return ''
+
+  const formatted = new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: Number.isInteger(price) ? 0 : 2,
+  }).format(price)
+
+  return priceMode === 'from' ? `From ${formatted}` : formatted
+}
+
+interface ListingCardProps {
+  listing: Listing
+  className?: string
+}
+
+export function ListingCard({ listing, className }: ListingCardProps) {
+  const dispatch = useAppDispatch()
+  const saved = useAppSelector((state) => state.wishlist.items.some((i) => i.id === listing.id))
+
+  const isWebCard = listing.source === 'web-card'
+  const priceLabel = formatPrice(listing)
+
+  return (
+    <article
+      className={cn(
+        'group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white',
+        'shadow-sm transition hover:shadow-md',
+        className,
+      )}
+    >
+      {/* Media */}
+      <div className="relative aspect-square overflow-hidden bg-slate-100">
+        <img
+          src={listing.imageUrl}
+          alt={listing.title}
+          loading="lazy"
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+        />
+
+        {listing.offer && (
+          <span className="bg-navy-800 absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase">
+            {listing.offer}
+          </span>
+        )}
+
+        {/* AI-discovered external content is marked so it stays distinguishable
+            from registered business content (brief §05). */}
+        {isWebCard && (
+          <span
+            className="text-navy-800 absolute right-2 bottom-2 z-10 grid h-6 w-6 place-items-center rounded-md bg-white/90 shadow-sm"
+            title="External website"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="sr-only">External website</span>
+          </span>
+        )}
+
+        {listing.hasVideo && (
+          <button
+            type="button"
+            aria-label={`Play video for ${listing.title}`}
+            className="absolute inset-0 grid place-items-center"
+          >
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition group-hover:bg-black/70">
+              <Play className="h-4 w-4 translate-x-px fill-current" aria-hidden="true" />
+            </span>
+          </button>
+        )}
+      </div>
+
+      {/* Body
+          Registered listings lead with the price; web cards have none, so they
+          lead with the title and show their sub-label underneath instead. */}
+      <div className="flex flex-1 flex-col gap-0.5 px-3 pt-2.5 pb-3">
+        <div className="flex items-start justify-between gap-2">
+          {isWebCard ? (
+            <h3 className="line-clamp-2 text-[13px] leading-snug font-bold text-slate-900">
+              {listing.title}
+            </h3>
+          ) : (
+            <p className="text-base leading-tight font-bold text-slate-900">{priceLabel}</p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => dispatch(toggleWishlist(listing))}
+            aria-pressed={saved}
+            aria-label={
+              saved ? `Remove ${listing.title} from Wishlist` : `Save ${listing.title} to Wishlist`
+            }
+            className="hover:text-navy-800 -mt-0.5 shrink-0 rounded-full p-0.5 text-slate-400 transition"
+          >
+            <Heart className={cn('h-4 w-4', saved && 'fill-navy-800 text-navy-800')} />
+          </button>
+        </div>
+
+        {isWebCard ? (
+          <p className="text-[12px] text-slate-600">{priceLabel}</p>
+        ) : (
+          <h3 className="line-clamp-2 text-[13px] leading-snug font-semibold text-slate-800">
+            {/* Registered listings open their listing page; web cards go
+                straight to the external site via their call to action. */}
+            <Link to={`/listing/${listing.id}`} className="hover:underline">
+              {listing.title}
+            </Link>
+          </h3>
+        )}
+
+        <p className="text-[11px] text-slate-500">{listing.businessName}</p>
+
+        <button
+          type="button"
+          onClick={() => {
+            // Only "Add to Basket" collects the item; the other calls to action
+            // hand the consumer over to the business's own site (brief §06).
+            if (listing.cta === 'shop') dispatch(addToBasket({ listing }))
+          }}
+          className={cn(
+            'mt-2.5 w-full rounded-full px-3 py-1.5 text-[11px] font-semibold text-slate-900 transition',
+            isWebCard ? 'bg-website hover:bg-website-hover' : 'bg-basket hover:bg-basket-hover',
+          )}
+        >
+          {CTA_LABEL[listing.cta]}
+        </button>
+      </div>
+    </article>
+  )
+}

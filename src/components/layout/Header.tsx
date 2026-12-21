@@ -1,0 +1,148 @@
+import bragsLogo from '@/assets/brags-logo.png'
+import { LocationPickerSheet } from '@/components/modals/LocationPickerSheet'
+import { SearchPanel, type SearchMode } from '@/components/search/SearchPanel'
+import { useOnClickOutside } from '@/hooks/useOnClickOutside'
+import { ChevronDown, Heart, MapPin, Search, ShoppingBasket, User } from 'lucide-react'
+import { useAppSelector } from '@/store'
+import { useCallback, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+
+export function Header() {
+  const [query, setQuery] = useState('')
+  const [panelOpen, setPanelOpen] = useState(false)
+  // AI Search is the default mode (brief §05).
+  const [mode, setMode] = useState<SearchMode>('ai')
+  const [location, setLocation] = useState('United Kingdom')
+  const [locationOpen, setLocationOpen] = useState(false)
+
+  const searchRef = useRef<HTMLDivElement>(null)
+  const closePanel = useCallback(() => setPanelOpen(false), [])
+  useOnClickOutside(searchRef, panelOpen, closePanel)
+
+  const navigate = useNavigate()
+  const wishlistCount = useAppSelector((state) => state.wishlist.items.length)
+  const basketCount = useAppSelector((state) => state.basket.items.length)
+
+  const runSearch = () => {
+    setPanelOpen(false)
+    const trimmed = query.trim()
+    if (trimmed) navigate(`/search?q=${encodeURIComponent(trimmed)}&mode=${mode}`)
+  }
+
+  return (
+    <div className="bg-white">
+      {/* On narrow screens the search drops to its own full-width row below the
+          logo and account actions, which stay side by side. */}
+      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 md:flex-nowrap lg:gap-x-8">
+        {/* Logo + tagline */}
+        <Link to="/" className="order-1 flex shrink-0 flex-col">
+          <img src={bragsLogo} alt="Brags" className="h-5 w-auto sm:h-6" />
+          <span className="text-accent-600 mt-1 hidden text-[11px] font-semibold sm:block">
+            Find anything. Anywhere.
+          </span>
+        </Link>
+
+        {/* Search */}
+        <div
+          ref={searchRef}
+          className="relative order-3 flex w-full min-w-0 basis-full justify-center md:order-2 md:w-auto md:basis-auto md:flex-1"
+        >
+          <form
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault()
+              runSearch()
+            }}
+            className={`flex h-10 w-full max-w-[460px] items-center rounded-full border bg-white pr-1 pl-4 transition ${
+              panelOpen ? 'border-accent-500 ring-accent-500/20 ring-2' : 'border-slate-300'
+            }`}
+          >
+            <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onFocus={() => setPanelOpen(true)}
+              onClick={() => setPanelOpen(true)}
+              placeholder="What are you looking for?"
+              aria-label="Search"
+              aria-expanded={panelOpen}
+              aria-haspopup="dialog"
+              className="min-w-0 flex-1 bg-transparent px-2.5 text-[13px] text-slate-700 outline-none placeholder:text-slate-400"
+            />
+            <button
+              type="submit"
+              aria-label="Submit search"
+              className="bg-accent-500 hover:bg-accent-600 grid h-8 w-8 shrink-0 place-items-center rounded-full text-white transition"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </form>
+
+          {panelOpen && (
+            <SearchPanel
+              mode={mode}
+              onModeChange={setMode}
+              query={query}
+              onQueryChange={setQuery}
+              location={location}
+              onLocationChange={setLocation}
+              onSubmit={runSearch}
+            />
+          )}
+        </div>
+
+        {/* Location + account actions */}
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-3 sm:gap-5 md:order-3 md:ml-0">
+          <button
+            type="button"
+            onClick={() => setLocationOpen(true)}
+            aria-haspopup="dialog"
+            className="hover:text-accent-600 hidden items-center gap-1 text-[13px] font-semibold text-slate-800 transition lg:flex"
+          >
+            <MapPin className="h-4 w-4" aria-hidden="true" />
+            {location === 'United Kingdom' ? 'Near Me' : location}
+            <ChevronDown className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+          </button>
+
+          <HeaderAction to="/account" icon={User} label="Account" />
+          <HeaderAction to="/wishlist" icon={Heart} label="Wishlist" count={wishlistCount} />
+          <HeaderAction to="/basket" icon={ShoppingBasket} label="Basket" count={basketCount} />
+        </div>
+      </div>
+
+      <LocationPickerSheet
+        open={locationOpen}
+        onClose={() => setLocationOpen(false)}
+        location={location}
+        onLocationChange={setLocation}
+      />
+    </div>
+  )
+}
+
+interface HeaderActionProps {
+  to: string
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
+  label: string
+  count?: number
+}
+
+function HeaderAction({ to, icon: Icon, label, count }: HeaderActionProps) {
+  return (
+    <Link
+      to={to}
+      className="hover:text-accent-600 flex flex-col items-center gap-0.5 text-slate-800 transition"
+    >
+      <span className="relative">
+        <Icon className="h-5 w-5" aria-hidden={true} />
+        {count !== undefined && count > 0 && (
+          <span className="bg-count absolute -top-1.5 -right-2 grid h-[15px] min-w-[15px] place-items-center rounded-full px-1 text-[9px] font-bold text-white">
+            {count}
+          </span>
+        )}
+      </span>
+      <span className="hidden text-[10px] font-medium sm:block">{label}</span>
+    </Link>
+  )
+}

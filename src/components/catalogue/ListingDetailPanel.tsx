@@ -1,0 +1,323 @@
+import { ListingGallery } from '@/components/catalogue/ListingGallery'
+import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
+import { ReportContentSheet } from '@/components/modals/ReportContentSheet'
+import { cn } from '@/lib/cn'
+import { useAppDispatch, useAppSelector } from '@/store'
+import { addToBasket } from '@/store/basketSlice'
+import { markPurchased } from '@/store/purchasedSlice'
+import { toggleWishlist } from '@/store/wishlistSlice'
+import type { CallToAction, GuestGate, Listing, ListingDetail } from '@/types/catalogue'
+import { Heart } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  FaArrowUpRightFromSquare,
+  FaCalendarCheck,
+  FaCheck,
+  FaChevronDown,
+  FaCopy,
+  FaEnvelope,
+  FaFlag,
+  FaGlobe,
+  FaLock,
+  FaShareNodes,
+  FaTag,
+} from 'react-icons/fa6'
+
+const QUANTITIES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+const CTA_COPY: Record<CallToAction, { label: string; icon: typeof FaGlobe }> = {
+  shop: { label: 'Shop Now', icon: FaArrowUpRightFromSquare },
+  book: { label: 'Book Now', icon: FaCalendarCheck },
+  enquire: { label: 'Enquire Now', icon: FaEnvelope },
+  website: { label: 'Visit Website', icon: FaGlobe },
+}
+
+/** Flatten a detail record into the shape the Basket and Wishlist store. */
+function asListing(detail: ListingDetail): Listing {
+  return {
+    id: detail.id,
+    title: detail.title,
+    businessName: detail.businessName,
+    price: detail.price,
+    priceMode: detail.priceMode,
+    currency: detail.currency,
+    imageUrl: detail.gallery[0].imageUrl,
+    hasVideo: detail.gallery.some((item) => item.isVideo),
+    source: 'business',
+    cta: detail.cta,
+    offer: detail.discount,
+  }
+}
+
+/** Renders the price according to the listing's pricing mode (brief §08). */
+function formatPrice(listing: ListingDetail) {
+  if (listing.priceMode === 'on-application') return 'Price on application'
+  if (listing.priceMode === 'hidden' || listing.price === undefined) return 'See website'
+
+  const amount = new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency: listing.currency,
+  }).format(listing.price)
+
+  return listing.priceMode === 'from' ? `From ${amount}` : amount
+}
+
+export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
+  const dispatch = useAppDispatch()
+  const signedIn = useAppSelector((state) => state.auth.user !== null)
+  const saved = useAppSelector((state) => state.wishlist.items.some((i) => i.id === listing.id))
+  const purchased = useAppSelector((state) =>
+    state.purchased.items.some((i) => i.listing.id === listing.id),
+  )
+
+  const [quantity, setQuantity] = useState(1)
+  const [codeRevealed, setCodeRevealed] = useState(false)
+  const [codeCopied, setCodeCopied] = useState(false)
+  const [shared, setShared] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
+  const [gate, setGate] = useState<GuestGate | null>(null)
+
+  const cta = CTA_COPY[listing.cta]
+  const CtaIcon = cta.icon
+
+  /** Runs `action` when signed in, otherwise opens the guest prompt. */
+  const guarded = (reason: GuestGate, action: () => void) => () => {
+    if (signedIn) action()
+    else setGate(reason)
+  }
+
+  const onShare = async () => {
+    const url = window.location.href
+    try {
+      if (navigator.share) await navigator.share({ title: listing.title, url })
+      else await navigator.clipboard.writeText(url)
+      setShared(true)
+      window.setTimeout(() => setShared(false), 2000)
+    } catch {
+      // The user dismissed the share sheet — nothing to do.
+    }
+  }
+
+  const onCopyCode = async () => {
+    if (!listing.shnoupon) return
+    try {
+      await navigator.clipboard.writeText(listing.shnoupon.code)
+      setCodeCopied(true)
+      window.setTimeout(() => setCodeCopied(false), 2000)
+    } catch {
+      // Clipboard unavailable; the code is on screen to copy by hand.
+    }
+  }
+
+  return (
+    <section className="bg-tile rounded-2xl border border-slate-200 p-4 sm:p-5">
+      <h2 className="text-navy-800 mb-4 text-base font-extrabold sm:text-lg">
+        Listing page &ndash; example
+      </h2>
+
+      <div className="grid gap-6 rounded-xl bg-white p-4 lg:grid-cols-2 lg:gap-8 lg:p-6">
+        <ListingGallery gallery={listing.gallery} title={listing.title} />
+
+        {/* Details */}
+        <div className="flex flex-col">
+          <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+            {listing.categoryLabel}
+          </p>
+
+          <div className="mt-1 flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-xl leading-tight font-extrabold text-slate-900 sm:text-2xl">
+                {listing.title}
+              </h1>
+              <p className="mt-1 text-[13px] text-slate-500">
+                By{' '}
+                <Link
+                  to={`/business/${listing.businessId}`}
+                  className="text-accent-600 font-semibold hover:underline"
+                >
+                  {listing.businessName}
+                </Link>
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={guarded('save items to your Wishlist', () =>
+                dispatch(toggleWishlist(asListing(listing))),
+              )}
+              aria-pressed={saved}
+              aria-label={saved ? 'Remove from Wishlist' : 'Save to Wishlist'}
+              className="hover:text-navy-800 shrink-0 rounded-full p-1 text-slate-400 transition"
+            >
+              <Heart className={cn('h-6 w-6', saved && 'fill-navy-800 text-navy-800')} />
+            </button>
+          </div>
+
+          <p className="mt-3 text-2xl font-extrabold text-slate-900">{formatPrice(listing)}</p>
+
+          {listing.discount && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <span className="bg-badge rounded-full px-3 py-1 text-[12px] font-bold text-white">
+                {listing.discount}
+              </span>
+              {listing.discountNote && (
+                <span className="text-navy-800 rounded-full bg-[#cfe6f7] px-3 py-1 text-[12px] font-semibold">
+                  {listing.discountNote}
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Shnoupon reveal banner */}
+          {listing.shnoupon && (
+            <div className="bg-tile mt-4 rounded-xl p-4">
+              <div className="flex items-start gap-2.5">
+                <span className="text-badge grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white">
+                  <FaTag className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-navy-800 text-[13px] font-extrabold">
+                    Shnoupon · {listing.shnoupon.discount}
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-slate-600">{listing.shnoupon.summary}</p>
+                </div>
+              </div>
+
+              {codeRevealed ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <code className="text-navy-900 flex-1 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-center text-[14px] font-extrabold tracking-wider">
+                    {listing.shnoupon.code}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={onCopyCode}
+                    className="bg-navy-700 hover:bg-navy-800 flex items-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-bold text-white transition"
+                  >
+                    {codeCopied ? (
+                      <FaCheck className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                      <FaCopy className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    {codeCopied ? 'Copied' : 'Copy code'}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={guarded('reveal a Shnoupon code', () => setCodeRevealed(true))}
+                  className="bg-navy-700 hover:bg-navy-800 mt-3 flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-[12px] font-bold text-white transition"
+                >
+                  <FaLock className="h-3 w-3" aria-hidden="true" />
+                  {signedIn ? 'Reveal code' : 'Sign in to reveal code'}
+                </button>
+              )}
+            </div>
+          )}
+
+          <ul className="mt-4 space-y-1.5">
+            {listing.assurances.map((assurance) => (
+              <li key={assurance} className="flex items-center gap-2">
+                <FaCheck className="h-3.5 w-3.5 shrink-0 text-[#2fa84f]" aria-hidden="true" />
+                <span className="text-[13px] font-semibold text-slate-800">{assurance}</span>
+              </li>
+            ))}
+          </ul>
+
+          <p className="mt-4 text-[13px] leading-relaxed text-slate-600">{listing.description}</p>
+
+          {/* Quantity + Add to Basket */}
+          <div className="mt-5 flex items-center gap-3">
+            <div className="relative">
+              <label htmlFor="listing-quantity" className="sr-only">
+                Quantity
+              </label>
+              <select
+                id="listing-quantity"
+                value={quantity}
+                onChange={(e) => setQuantity(Number(e.target.value))}
+                className="h-11 cursor-pointer appearance-none rounded-full border border-slate-300 bg-white pr-9 pl-5 text-[14px] font-semibold text-slate-800 outline-none"
+              >
+                {QUANTITIES.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+              <FaChevronDown
+                className="pointer-events-none absolute top-1/2 right-4 h-3 w-3 -translate-y-1/2 text-slate-500"
+                aria-hidden="true"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => dispatch(addToBasket({ listing: asListing(listing), quantity }))}
+              className="bg-basket hover:bg-basket-hover h-11 flex-1 rounded-full px-6 text-[14px] font-bold text-slate-900 transition"
+            >
+              Add to Basket
+            </button>
+          </div>
+
+          {/* External call to action */}
+          <a
+            href={listing.externalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-accent-500 hover:bg-accent-600 mt-3 flex h-11 items-center justify-center gap-2 rounded-full text-[14px] font-bold text-white transition"
+          >
+            <CtaIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            {cta.label}
+          </a>
+          <p className="mt-1.5 text-center text-[11px] text-slate-500">
+            You will be taken to {listing.businessName}&rsquo;s own website to complete this.
+          </p>
+
+          {/* Mark purchased, share and report */}
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
+            <button
+              type="button"
+              disabled={purchased}
+              onClick={guarded('record a purchase', () =>
+                dispatch(markPurchased(asListing(listing))),
+              )}
+              className="hover:border-accent-400 flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-700 transition disabled:cursor-default disabled:border-slate-200 disabled:text-slate-400"
+            >
+              <FaCheck className="h-3 w-3" aria-hidden="true" />
+              {purchased ? 'Marked as purchased' : 'Mark purchased'}
+            </button>
+
+            <button
+              type="button"
+              onClick={onShare}
+              className="hover:border-accent-400 flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-700 transition"
+            >
+              <FaShareNodes className="h-3 w-3" aria-hidden="true" />
+              {shared ? 'Link copied' : 'Share'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              className="ml-auto flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-500 transition hover:border-red-300 hover:text-red-600"
+            >
+              <FaFlag className="h-3 w-3" aria-hidden="true" />
+              Report
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <ReportContentSheet
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        subject={listing.title}
+      />
+      <GuestLoginPrompt
+        open={gate !== null}
+        onClose={() => setGate(null)}
+        reason={gate ?? 'save items to your Wishlist'}
+      />
+    </section>
+  )
+}

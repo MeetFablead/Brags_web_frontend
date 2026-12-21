@@ -1,0 +1,184 @@
+import { PageHeader } from '@/components/layout/PageHeader'
+import { useAppDispatch, useAppSelector } from '@/store'
+import { addToBasket } from '@/store/basketSlice'
+import { removeSavedBusiness } from '@/store/savedBusinessesSlice'
+import { removeFromWishlist } from '@/store/wishlistSlice'
+import { Link } from 'react-router-dom'
+import {
+  FaArrowUpRightFromSquare,
+  FaBasketShopping,
+  FaHeart,
+  FaLocationDot,
+  FaStore,
+  FaTrash,
+} from 'react-icons/fa6'
+
+export function WishlistPage() {
+  const items = useAppSelector((state) => state.wishlist.items)
+  const businesses = useAppSelector((state) => state.savedBusinesses.items)
+  const dispatch = useAppDispatch()
+
+  return (
+    <div className="mx-auto max-w-[1280px] px-4 py-6">
+      <PageHeader
+        title="Wishlist"
+        subtitle={`${items.length} saved ${items.length === 1 ? 'item' : 'items'} · ${
+          businesses.length
+        } saved ${businesses.length === 1 ? 'business' : 'businesses'}`}
+        crumbs={[{ label: 'Wishlist' }]}
+      />
+
+      <h2 className="text-navy-800 mb-3 text-[15px] font-extrabold">Saved items</h2>
+
+      {items.length === 0 ? (
+        <EmptyWishlist />
+      ) : (
+        <ul className="space-y-3">
+          {items.map((listing) => (
+            <li
+              key={listing.id}
+              className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-3"
+            >
+              <Link to={`/listing/${listing.id}`} className="shrink-0">
+                <img
+                  src={listing.imageUrl}
+                  alt=""
+                  className="h-16 w-16 rounded-lg bg-slate-100 object-cover sm:h-20 sm:w-20"
+                />
+              </Link>
+
+              <div className="min-w-0 flex-1">
+                <Link
+                  to={`/listing/${listing.id}`}
+                  className="hover:text-accent-600 text-[14px] font-bold text-slate-900"
+                >
+                  {listing.title}
+                </Link>
+                <p className="mt-0.5 text-[12px] text-slate-500">{listing.businessName}</p>
+              </div>
+
+              <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
+                {listing.cta === 'shop' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dispatch(addToBasket({ listing }))
+                      dispatch(removeFromWishlist(listing.id))
+                    }}
+                    className="bg-basket hover:bg-basket-hover flex items-center gap-2 rounded-full px-4 py-2 text-[12px] font-bold text-slate-900 transition"
+                  >
+                    <FaBasketShopping className="h-3 w-3" aria-hidden="true" />
+                    Move to Basket
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => dispatch(removeFromWishlist(listing.id))}
+                  aria-label={`Remove ${listing.title} from Wishlist`}
+                  className="grid h-9 w-9 place-items-center rounded-full border border-slate-300 text-slate-500 transition hover:border-red-300 hover:text-red-500"
+                >
+                  <FaTrash className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Saved businesses */}
+      <h2 className="text-navy-800 mt-8 mb-3 text-[15px] font-extrabold">Saved businesses</h2>
+
+      {businesses.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center">
+          <span className="bg-tile text-accent-500 mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full">
+            <FaStore className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <h3 className="text-navy-800 text-[14px] font-bold">No saved businesses yet</h3>
+          <p className="mt-1 text-[13px] text-slate-500">
+            Use &ldquo;Save&rdquo; on any business profile to keep it here.
+          </p>
+          <Link
+            to="/businesses"
+            className="hover:border-accent-400 mt-4 inline-block rounded-full border border-slate-300 bg-white px-5 py-2 text-[12px] font-semibold text-slate-700 transition"
+          >
+            Browse local businesses
+          </Link>
+        </div>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {businesses.map((business) => (
+            <li
+              key={business.id}
+              className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3"
+            >
+              <Link to={`/business/${business.id}`} className="shrink-0">
+                <img
+                  src={business.logoUrl}
+                  alt=""
+                  className="ring-tile h-12 w-12 rounded-full bg-slate-100 object-cover ring-2"
+                />
+              </Link>
+
+              <div className="min-w-0 flex-1">
+                <Link
+                  to={`/business/${business.id}`}
+                  className="hover:text-accent-600 block truncate text-[13px] font-bold text-slate-900"
+                >
+                  {business.name}
+                </Link>
+                <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                  {business.categoryLabel}
+                </p>
+                <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400">
+                  <FaLocationDot className="h-2.5 w-2.5" aria-hidden="true" />
+                  {business.location}
+                </p>
+              </div>
+
+              <div className="flex shrink-0 flex-col gap-1.5">
+                <a
+                  href="https://example.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Visit ${business.name}'s website`}
+                  className="hover:border-accent-400 grid h-8 w-8 place-items-center rounded-full border border-slate-300 text-slate-500 transition"
+                >
+                  <FaArrowUpRightFromSquare className="h-3 w-3" aria-hidden="true" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => dispatch(removeSavedBusiness(business.id))}
+                  aria-label={`Remove ${business.name} from saved businesses`}
+                  className="grid h-8 w-8 place-items-center rounded-full border border-slate-300 text-slate-500 transition hover:border-red-300 hover:text-red-500"
+                >
+                  <FaTrash className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function EmptyWishlist() {
+  return (
+    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-14 text-center">
+      <span className="bg-tile text-accent-500 mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full">
+        <FaHeart className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <h2 className="text-navy-800 text-base font-bold">Your Wishlist is empty</h2>
+      <p className="mt-1 text-[13px] text-slate-500">
+        Tap the heart on any listing to save it here.
+      </p>
+      <Link
+        to="/"
+        className="bg-accent-500 hover:bg-accent-600 mt-4 inline-block rounded-full px-5 py-2.5 text-[13px] font-bold text-white transition"
+      >
+        Start discovering
+      </Link>
+    </div>
+  )
+}

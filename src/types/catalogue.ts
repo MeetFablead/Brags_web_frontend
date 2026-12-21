@@ -1,0 +1,90 @@
+/**
+ * UI-only domain types for the Brags front end.
+ *
+ * These mirror the content model described in the project brief (listings,
+ * business profiles, offers, web cards) but carry no transport concerns —
+ * nothing here is fetched. Mock fixtures live in `src/data`.
+ */
+
+/** How a listing's price should be presented (brief §08, "Pricing options"). */
+export type PriceMode = 'fixed' | 'from' | 'on-application' | 'hidden'
+
+/** External call to action appropriate to the listing (brief §08). */
+export type CallToAction = 'shop' | 'book' | 'enquire' | 'website'
+
+/**
+ * A listing is either registered business content or an AI-discovered external
+ * web card. The brief requires the two to be visually distinguishable.
+ */
+export type ListingSource = 'business' | 'web-card'
+
+export interface Listing {
+  id: string
+  title: string
+  businessName: string
+  /** Absent for `on-application` and `hidden` price modes. */
+  price?: number
+  priceMode: PriceMode
+  currency: string
+  imageUrl: string
+  /** Shows a play affordance over the thumbnail when true. */
+  hasVideo: boolean
+  source: ListingSource
+  cta: CallToAction
+  /** Short offer flash, e.g. "20% off". */
+  offer?: string
+  /** Sub-label used by web cards in place of a price, e.g. "Official website". */
+  subLabel?: string
+}
+
+/** A single image or video in a listing's gallery. */
+export interface GalleryItem {
+  id: string
+  imageUrl: string
+  /** Renders a play affordance and marks the item as a video thumbnail. */
+  isVideo?: boolean
+}
+
+export interface ListingDetail {
+  id: string
+  title: string
+  businessName: string
+  /** Links the tappable business name through to its public profile. */
+  businessId: string
+  /** Absent for `on-application` and `hidden` price modes. */
+  price?: number
+  priceMode: PriceMode
+  currency: string
+  gallery: GalleryItem[]
+  /** Short discount flash, e.g. "20% OFF". */
+  discount?: string
+  /** Qualifier shown beside the discount, e.g. "with a Shnoupon". */
+  discountNote?: string
+  /** Reassurance lines shown with green ticks. */
+  assurances: string[]
+  /** Which external action the listing offers. */
+  cta: CallToAction
+  /** The business's own site, opened by the external CTA. */
+  externalUrl: string
+  description: string
+  categoryLabel: string
+  /** Offer attached to the listing; the code is hidden until sign-in. */
+  shnoupon?: { discount: string; summary: string; code: string }
+}
+
+export interface BusinessSummary {
+  id: string
+  name: string
+  categoryLabel: string
+  location: string
+  logoUrl: string
+  listingCount: number
+}
+
+/** Why a guest is being asked to sign in, so the prompt can be specific. */
+export type GuestGate =
+  | 'reveal a Shnoupon code'
+  | 'save items to your Wishlist'
+  | 'use your Basket'
+  | 'record a purchase'
+  | 'save a business'

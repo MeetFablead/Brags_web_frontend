@@ -1,0 +1,77 @@
+import { SiteLayout } from '@/components/layout/SiteLayout'
+import { AccountPage } from '@/pages/AccountPage'
+import { AccountSettingsPage } from '@/pages/AccountSettingsPage'
+import { AllCategoriesPage } from '@/pages/AllCategoriesPage'
+import { BasketPage } from '@/pages/BasketPage'
+import { BrowsePage } from '@/pages/BrowsePage'
+import { BusinessProfilePage } from '@/pages/BusinessProfilePage'
+import { BusinessesPage } from '@/pages/BusinessesPage'
+import { CategoryPage } from '@/pages/CategoryPage'
+import { ChangePasswordPage } from '@/pages/ChangePasswordPage'
+import { DeleteAccountPage } from '@/pages/DeleteAccountPage'
+import { ExploreShnoupPage } from '@/pages/ExploreShnoupPage'
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
+import { HelpPage } from '@/pages/HelpPage'
+import { HomePage } from '@/pages/HomePage'
+import { LegalPage } from '@/pages/LegalPage'
+import { ListingPage } from '@/pages/ListingPage'
+import { LoginPage } from '@/pages/LoginPage'
+import { MagicLinkSentPage } from '@/pages/MagicLinkSentPage'
+import { NotFoundPage } from '@/pages/NotFoundPage'
+import { NotificationsPage } from '@/pages/NotificationsPage'
+import { OtpVerificationPage } from '@/pages/OtpVerificationPage'
+import { PurchasedItemsPage } from '@/pages/PurchasedItemsPage'
+import { RegisterPage } from '@/pages/RegisterPage'
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
+import { SearchResultsPage } from '@/pages/SearchResultsPage'
+import { ShnouponsPage } from '@/pages/ShnouponsPage'
+import { WishlistPage } from '@/pages/WishlistPage'
+import { Route, Routes } from 'react-router-dom'
+
+function App() {
+  return (
+    <Routes>
+      <Route element={<SiteLayout />}>
+        {/* A. Core discovery & shopping */}
+        <Route path="/" element={<HomePage />} />
+        <Route path="/categories" element={<AllCategoriesPage />} />
+        <Route path="/search" element={<SearchResultsPage />} />
+        <Route path="/listing/:id" element={<ListingPage />} />
+        <Route path="/category/:slug" element={<CategoryPage />} />
+        <Route path="/browse/:type" element={<BrowsePage />} />
+        <Route path="/businesses" element={<BusinessesPage />} />
+        <Route path="/business/:id" element={<BusinessProfilePage />} />
+        <Route path="/shnoupons" element={<ShnouponsPage />} />
+        <Route path="/explore-shnoup" element={<ExploreShnoupPage />} />
+
+        {/* B. Basket, Wishlist & history */}
+        <Route path="/basket" element={<BasketPage />} />
+        <Route path="/wishlist" element={<WishlistPage />} />
+        <Route path="/purchased" element={<PurchasedItemsPage />} />
+
+        {/* C. Authentication */}
+        <Route path="/signin" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/magic-link" element={<MagicLinkSentPage />} />
+        <Route path="/verify" element={<OtpVerificationPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+        {/* D. Account, support & legal */}
+        <Route path="/account" element={<AccountPage />} />
+        <Route path="/settings" element={<AccountSettingsPage />} />
+        <Route path="/change-password" element={<ChangePasswordPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/delete-account" element={<DeleteAccountPage />} />
+        <Route path="/help" element={<HelpPage />} />
+        <Route path="/privacy" element={<LegalPage />} />
+        <Route path="/terms" element={<LegalPage />} />
+        <Route path="/cookies" element={<LegalPage />} />
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  )
+}
+
+export default App

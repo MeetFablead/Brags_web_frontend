@@ -1,0 +1,142 @@
+import { AuthDivider, AuthShell, AuthSubmit, SocialSignIn } from '@/components/auth/AuthShell'
+import { FormField } from '@/components/auth/FormField'
+import { cn } from '@/lib/cn'
+import { useAppDispatch } from '@/store'
+import { signIn, startVerification } from '@/store/authSlice'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { FaEnvelope, FaLock, FaWandMagicSparkles } from 'react-icons/fa6'
+
+type Method = 'magic-link' | 'password'
+
+/**
+ * Screen 12 — Login. Magic Link is the primary method (brief §05); email and
+ * password, Google and Apple are the alternatives.
+ */
+export function LoginPage() {
+  const [method, setMethod] = useState<Method>('magic-link')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+
+  const onSubmit = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!email.trim()) return
+
+    if (method === 'magic-link') {
+      dispatch(startVerification(email.trim()))
+      navigate('/magic-link')
+      return
+    }
+
+    dispatch(signIn({ name: email.split('@')[0], email: email.trim() }))
+    navigate('/account')
+  }
+
+  return (
+    <AuthShell
+      title="Sign In"
+      crumbs={[{ label: 'Sign In' }]}
+      heading="Welcome back"
+      intro="Sign in to reveal Shnoupon codes and sync your Wishlist and Basket."
+      footer={
+        <>
+          New to Brags?{' '}
+          <Link to="/register" className="text-accent-600 font-bold hover:underline">
+            Create a free account
+          </Link>
+        </>
+      }
+    >
+      <div
+        role="tablist"
+        aria-label="Sign-in method"
+        className="bg-tile grid grid-cols-2 rounded-full p-1"
+      >
+        {(
+          [
+            { id: 'magic-link', label: 'Magic Link' },
+            { id: 'password', label: 'Password' },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            role="tab"
+            type="button"
+            aria-selected={method === tab.id}
+            tabIndex={method === tab.id ? 0 : -1}
+            onClick={() => setMethod(tab.id)}
+            className={cn(
+              'rounded-full py-2 text-[12px] font-bold transition',
+              method === tab.id ? 'text-navy-800 bg-white shadow-sm' : 'text-slate-500',
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <form onSubmit={onSubmit} className="mt-4 space-y-4">
+        <FormField
+          label="Email address"
+          icon={FaEnvelope}
+          type="email"
+          placeholder="you@example.co.uk"
+          value={email}
+          onChange={setEmail}
+          required
+          autoComplete="email"
+          inputMode="email"
+        />
+
+        {method === 'password' && (
+          <div>
+            <FormField
+              label="Password"
+              icon={FaLock}
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={setPassword}
+              required
+              autoComplete="current-password"
+            />
+            <Link
+              to="/forgot-password"
+              className="text-accent-600 mt-1.5 inline-block text-[12px] font-semibold hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+        )}
+
+        <div className="pt-1">
+          <AuthSubmit>
+            {method === 'magic-link' ? (
+              <>
+                <FaWandMagicSparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Email me a sign-in link
+              </>
+            ) : (
+              <>
+                <FaLock className="h-3.5 w-3.5" aria-hidden="true" />
+                Sign In
+              </>
+            )}
+          </AuthSubmit>
+        </div>
+
+        {method === 'magic-link' && (
+          <p className="text-center text-[11px] text-slate-500">
+            The link is single-use and expires after 10 minutes. Prefer a code? We can send a
+            6-digit one instead.
+          </p>
+        )}
+      </form>
+
+      <AuthDivider />
+      <SocialSignIn />
+    </AuthShell>
+  )
+}

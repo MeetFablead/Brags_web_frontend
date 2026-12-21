@@ -1,0 +1,162 @@
+import bragsLogo from '@/assets/brags-logo.png'
+import { PageHeader, type Crumb } from '@/components/layout/PageHeader'
+import { Link } from 'react-router-dom'
+
+/** The BRAGS wordmark flanked by rules, as the auth screens are drawn. */
+export function BragsWordmark() {
+  return (
+    <div className="flex items-center justify-center gap-3">
+      <span className="bg-accent-400/70 h-[3px] max-w-16 flex-1 rounded-full" aria-hidden="true" />
+      <img src={bragsLogo} alt="Brags" className="h-5 w-auto shrink-0" />
+      <span className="bg-accent-400/70 h-[3px] max-w-16 flex-1 rounded-full" aria-hidden="true" />
+    </div>
+  )
+}
+
+interface AuthShellProps {
+  title: string
+  crumbs: Crumb[]
+  /** Omitted when the screen draws its own heading inside the content. */
+  heading?: string
+  intro?: string
+  /** The mock-ups left-align the Change Password screen and centre the rest. */
+  align?: 'center' | 'left'
+  children: React.ReactNode
+  footer?: React.ReactNode
+}
+
+/** Shared card used by every authentication screen. */
+export function AuthShell({
+  title,
+  crumbs,
+  heading,
+  intro,
+  align = 'center',
+  children,
+  footer,
+}: AuthShellProps) {
+  return (
+    <div className="mx-auto max-w-[1280px] px-4 py-6">
+      <PageHeader title={title} crumbs={crumbs} />
+
+      <div className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6">
+        <BragsWordmark />
+
+        {heading && (
+          <div className={align === 'center' ? 'mt-6 text-center' : 'mt-6'}>
+            <h2 className="text-navy-800 text-lg font-extrabold">{heading}</h2>
+            {intro && <p className="mt-1 text-[13px] text-slate-500">{intro}</p>}
+          </div>
+        )}
+
+        <div className="mt-5">{children}</div>
+
+        {footer && (
+          <div className="mt-5 text-center text-[13px] text-slate-600">{footer}</div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** The dark primary action used on every authentication screen. */
+export function AuthSubmit({
+  children,
+  disabled,
+}: {
+  children: React.ReactNode
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="submit"
+      disabled={disabled}
+      className="bg-navy-800 hover:bg-navy-900 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold text-white transition disabled:cursor-not-allowed disabled:bg-slate-300"
+    >
+      {children}
+    </button>
+  )
+}
+
+/** "Continue with Google / Apple" buttons, shared by Login and Register. */
+export function SocialSignIn() {
+  return (
+    <div className="space-y-2.5">
+      <SocialButton provider="Google">
+        <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+          <path
+            fill="#4285F4"
+            d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.63h6.46a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.58-5.17 3.58-8.81Z"
+          />
+          <path
+            fill="#34A853"
+            d="M12 24c3.24 0 5.96-1.08 7.94-2.92l-3.88-3c-1.08.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.09A12 12 0 0 0 12 24Z"
+          />
+          <path
+            fill="#FBBC05"
+            d="M5.29 14.28a7.2 7.2 0 0 1 0-4.56V6.63H1.28a12 12 0 0 0 0 10.74l4.01-3.09Z"
+          />
+          <path
+            fill="#EA4335"
+            d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.23 0 12 0A12 12 0 0 0 1.28 6.63l4.01 3.09C6.23 6.88 8.88 4.77 12 4.77Z"
+          />
+        </svg>
+      </SocialButton>
+
+      <SocialButton provider="Apple">
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-slate-900" aria-hidden="true">
+          <path d="M16.37 12.78c.02 2.6 2.28 3.47 2.3 3.48-.02.06-.36 1.24-1.19 2.45-.72 1.05-1.47 2.1-2.65 2.12-1.16.02-1.53-.69-2.86-.69-1.33 0-1.74.67-2.84.71-1.14.04-2-1.13-2.73-2.18-1.49-2.15-2.62-6.07-1.1-8.72a4.24 4.24 0 0 1 3.58-2.17c1.11-.02 2.17.75 2.85.75.68 0 1.96-.93 3.3-.79.56.02 2.14.23 3.15 1.71-.08.05-1.88 1.1-1.86 3.33M14.2 3.9c.6-.73 1.01-1.74.9-2.75-.87.03-1.92.58-2.55 1.3-.56.65-1.05 1.68-.92 2.67.97.08 1.96-.49 2.57-1.22" />
+        </svg>
+      </SocialButton>
+    </div>
+  )
+}
+
+function SocialButton({ provider, children }: { provider: string; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      className="hover:border-accent-400 flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white text-[13px] font-semibold text-slate-800 transition"
+    >
+      {children}
+      Continue with {provider}
+    </button>
+  )
+}
+
+/** The "or continue with" rule between the form and the social buttons. */
+export function AuthDivider({ label = 'or continue with' }: { label?: string }) {
+  return (
+    <div className="my-5 flex items-center gap-3">
+      <span className="h-px flex-1 bg-slate-200" />
+      <span className="text-[11px] font-medium text-slate-400">{label}</span>
+      <span className="h-px flex-1 bg-slate-200" />
+    </div>
+  )
+}
+
+/** The consent line shown beneath the sign-up actions. */
+export function AuthLegalNote() {
+  return (
+    <p className="mt-5 text-center text-[11px] leading-relaxed text-slate-500">
+      By creating an account, you agree to the Brags{' '}
+      <Link to="/terms" className="text-accent-600 font-semibold hover:underline">
+        Terms of Service
+      </Link>{' '}
+      and{' '}
+      <Link to="/privacy" className="text-accent-600 font-semibold hover:underline">
+        Privacy Policy
+      </Link>
+      .
+    </p>
+  )
+}
+
+/** The email the code or link was sent to, shown as a pill. */
+export function EmailPill({ email }: { email: string }) {
+  return (
+    <span className="mx-auto mt-2 block w-fit rounded-full border border-slate-200 bg-white px-4 py-1.5 text-[13px] font-bold text-slate-800">
+      {email}
+    </span>
+  )
+}
