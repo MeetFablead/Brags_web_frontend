@@ -88,6 +88,7 @@ export function Header() {
               location={location}
               onLocationChange={setLocation}
               onSubmit={runSearch}
+              onClose={closePanel}
             />
           )}
         </div>

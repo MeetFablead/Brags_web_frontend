@@ -1,7 +1,9 @@
 import {
+  forgotPassword,
   loginCustomer,
   logoutCustomer,
   registerCustomer,
+  type ForgotPasswordPayload,
   type LoginCustomerPayload,
   type RegisterCustomerPayload,
 } from '@/api/auth'
@@ -88,6 +90,25 @@ export const registerAccount = createAsyncThunk<
   }
 })
 
+export const requestPasswordReset = createAsyncThunk<
+  { email: string; message: string },
+  ForgotPasswordPayload,
+  { rejectValue: string }
+>('auth/requestPasswordReset', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await forgotPassword(payload)
+    if (res.status === 'error') {
+      return rejectWithValue(res.message ?? 'Unable to send the reset link.')
+    }
+    return {
+      email: payload.email,
+      message: res.message ?? 'Password reset link has been sent to your email.',
+    }
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Unable to send the reset link.'))
+  }
+})
+
 export const logoutAccount = createAsyncThunk<void, void>('auth/logoutAccount', async () => {
   try {
     await logoutCustomer()
@@ -171,6 +192,19 @@ const authSlice = createSlice({
       .addCase(registerAccount.rejected, (state, action) => {
         state.status = 'failed'
         state.error = action.payload ?? 'Unable to create account.'
+      })
+      .addCase(requestPasswordReset.pending, (state) => {
+        state.status = 'loading'
+        state.error = null
+      })
+      .addCase(requestPasswordReset.fulfilled, (state, action) => {
+        state.status = 'succeeded'
+        state.error = null
+        state.pendingEmail = action.payload.email
+      })
+      .addCase(requestPasswordReset.rejected, (state, action) => {
+        state.status = 'failed'
+        state.error = action.payload ?? 'Unable to send the reset link.'
       })
       .addCase(fetchCurrentUser.fulfilled, (state, action) => {
         state.user = action.payload

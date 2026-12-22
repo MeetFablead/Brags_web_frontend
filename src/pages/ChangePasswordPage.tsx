@@ -2,7 +2,15 @@ import { AuthShell, AuthSubmit } from '@/components/auth/AuthShell'
 import { FormField } from '@/components/auth/FormField'
 import { PASSWORD_RULES, passwordIsValid } from '@/lib/password'
 import { cn } from '@/lib/cn'
-import { useState } from 'react'
+import { useAppDispatch, useAppSelector } from '@/store'
+import {
+  changeAccountPassword,
+  resetAccountState,
+  selectAccountError,
+  selectAccountMessage,
+  selectAccountStatus,
+} from '@/store/accountSlice'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FaCheck, FaCircleCheck, FaLock, FaUnlockKeyhole, FaXmark } from 'react-icons/fa6'
 
@@ -11,10 +19,35 @@ export function ChangePasswordPage() {
   const [current, setCurrent] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [saved, setSaved] = useState(false)
+
+  const dispatch = useAppDispatch()
+  const status = useAppSelector(selectAccountStatus)
+  const apiError = useAppSelector(selectAccountError)
+  const successMessage = useAppSelector(selectAccountMessage)
+  const isLoading = status === 'loading'
+  const saved = status === 'succeeded'
+
+  useEffect(() => {
+    dispatch(resetAccountState())
+  }, [dispatch])
 
   const mismatch = confirm.length > 0 && confirm !== password
   const ready = current.length > 0 && passwordIsValid(password) && password === confirm
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!ready || isLoading) return
+
+    const result = await dispatch(
+      changeAccountPassword({ current_password: current, new_password: password }),
+    )
+
+    if (changeAccountPassword.fulfilled.match(result)) {
+      setCurrent('')
+      setPassword('')
+      setConfirm('')
+    }
+  }
 
   return (
     <AuthShell
@@ -28,13 +61,16 @@ export function ChangePasswordPage() {
       intro="Your password applies across both Brags and Shnoup."
       align="left"
     >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          setSaved(true)
-        }}
-        className="space-y-4"
-      >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {apiError && (
+          <p
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+          >
+            {apiError}
+          </p>
+        )}
+
         <FormField
           label="Current password"
           icon={FaLock}
@@ -92,13 +128,15 @@ export function ChangePasswordPage() {
         />
 
         <div className="pt-1">
-          <AuthSubmit disabled={!ready}>Update Password</AuthSubmit>
+          <AuthSubmit disabled={!ready || isLoading}>
+            {isLoading ? 'Updating Password...' : 'Update Password'}
+          </AuthSubmit>
         </div>
 
         {saved && (
           <p className="flex items-center justify-center gap-1.5 text-[12px] font-semibold text-[#2fa84f]">
             <FaCheck className="h-3 w-3" aria-hidden="true" />
-            Password updated. You have been signed out of other devices.
+            {successMessage ?? 'Password changed successfully.'}
           </p>
         )}
       </form>
