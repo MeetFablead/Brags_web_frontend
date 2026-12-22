@@ -1,15 +1,30 @@
 import { categoryTiles } from '@/data/homeContent'
 import { slugify } from '@/lib/slug'
 import { ArrowRight } from 'lucide-react'
+import type { PointerEventHandler } from 'react'
 import { Link } from 'react-router-dom'
+
+interface CategoriesMenuProps {
+  onNavigate: () => void
+  onPointerEnter?: PointerEventHandler<HTMLDivElement>
+  onPointerLeave?: PointerEventHandler<HTMLDivElement>
+}
 
 /**
  * Full-width menu listing every category with its subcategories (brief §04).
  * Rendered by MainNav, which owns the open state and dismissal.
  */
-export function CategoriesMenu({ onNavigate }: { onNavigate: () => void }) {
+export function CategoriesMenu({
+  onNavigate,
+  onPointerEnter,
+  onPointerLeave,
+}: CategoriesMenuProps) {
   return (
-    <div className="absolute inset-x-0 top-full z-40 border-t border-slate-200 bg-white shadow-xl">
+    <div
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      className="absolute inset-x-0 top-full z-40 border-t border-slate-200 bg-white shadow-xl"
+    >
       <div className="mx-auto max-w-[1280px] px-4 py-6">
         <div className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
           {categoryTiles.map(({ name, icon: Icon, colour, subcategories }) => {

@@ -1,3 +1,4 @@
+import { MobileCarousel } from '@/components/home/MobileCarousel'
 import { SectionHeading } from '@/components/home/SectionHeading'
 import { localBusinesses } from '@/data/homeContent'
 import { FaLocationDot } from 'react-icons/fa6'
@@ -13,7 +14,7 @@ export function LocalBusinesses() {
         actionTo="/businesses"
       />
 
-      <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-6">
+      <MobileCarousel label="Local businesses">
         {localBusinesses.map((business) => (
           <Link
             key={business.id}
@@ -46,7 +47,7 @@ export function LocalBusinesses() {
             </span>
           </Link>
         ))}
-      </div>
+      </MobileCarousel>
     </section>
   )
 }

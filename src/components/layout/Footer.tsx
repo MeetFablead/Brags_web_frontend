@@ -59,18 +59,18 @@ const SOCIALS = [
 export function Footer() {
   return (
     <footer className="bg-navy-800 mt-10 text-white">
-      <div className="mx-auto max-w-[1280px] px-4 py-10">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="lg:col-span-2">
+      <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 sm:py-10">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4 md:gap-8 lg:grid-cols-6">
+          <div className="col-span-2 flex flex-col items-center text-center md:col-span-4 lg:col-span-2 lg:items-start lg:text-left">
             <Link to="/" className="block w-fit rounded-md bg-white px-3 py-2">
               <img src={bragsLogo} alt="Brags" className="h-5 w-auto" />
             </Link>
-            <p className="mt-3 text-[12px] text-white/70">
+            <p className="mt-3 max-w-sm text-[12px] leading-relaxed text-white/70">
               Find anything. Anywhere. Discover products, services, experiences and businesses
               locally, nationally and worldwide.
             </p>
 
-            <ul className="mt-4 flex gap-2">
+            <ul className="mt-4 flex flex-wrap justify-center gap-2 lg:justify-start">
               {SOCIALS.map(({ icon: Icon, label }) => (
                 <li key={label}>
                   <a
@@ -86,7 +86,7 @@ export function Footer() {
           </div>
 
           {FOOTER_COLUMNS.map((column) => (
-            <div key={column.heading}>
+            <div key={column.heading} className="min-w-0">
               <h3 className="text-[11px] font-bold tracking-wider uppercase">{column.heading}</h3>
               <ul className="mt-3 space-y-2">
                 {column.links.map((link) => (
@@ -104,7 +104,7 @@ export function Footer() {
           ))}
         </div>
 
-        <div className="mt-8 flex flex-col gap-2 border-t border-white/15 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-8 flex flex-col items-center gap-2 border-t border-white/15 pt-5 text-center md:flex-row md:justify-between md:gap-4 md:text-left">
           <p className="text-[11px] text-white/60">
             &copy; {CURRENT_YEAR} Brags &amp; Partners Ltd. All rights reserved.
           </p>

@@ -3,15 +3,49 @@ import { ExploreShnoupSheet } from '@/components/modals/ExploreShnoupSheet'
 import { navLinks } from '@/data/homeContent'
 import { useOnClickOutside } from '@/hooks/useOnClickOutside'
 import { ArrowRight, ChevronDown, Menu, Pointer } from 'lucide-react'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { NavLink } from 'react-router-dom'
 
 export function MainNav() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [shnoupOpen, setShnoupOpen] = useState(false)
   const navRef = useRef<HTMLElement>(null)
+  const closeTimerRef = useRef<number | null>(null)
 
-  const closeMenu = useCallback(() => setMenuOpen(false), [])
+  const cancelClose = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }, [])
+
+  const closeMenu = useCallback(() => {
+    cancelClose()
+    setMenuOpen(false)
+  }, [cancelClose])
+
+  const handlePointerEnter = useCallback(
+    (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      cancelClose()
+      setMenuOpen(true)
+    },
+    [cancelClose],
+  )
+
+  const handlePointerLeave = useCallback(
+    (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      cancelClose()
+      closeTimerRef.current = window.setTimeout(() => {
+        setMenuOpen(false)
+        closeTimerRef.current = null
+      }, 120)
+    },
+    [cancelClose],
+  )
+
+  useEffect(() => cancelClose, [cancelClose])
   useOnClickOutside(navRef, menuOpen, closeMenu)
 
   return (
@@ -19,7 +53,12 @@ export function MainNav() {
       <div className="mx-auto flex max-w-[1280px] items-center gap-4 px-4 py-1.5 lg:gap-7">
         <button
           type="button"
-          onClick={() => setMenuOpen((open) => !open)}
+          onClick={() => {
+            cancelClose()
+            setMenuOpen((open) => !open)
+          }}
+          onPointerEnter={handlePointerEnter}
+          onPointerLeave={handlePointerLeave}
           aria-expanded={menuOpen}
           aria-haspopup="true"
           className="hover:text-accent-600 flex shrink-0 items-center gap-2 text-[13px] font-bold text-slate-900 transition"
@@ -62,7 +101,13 @@ export function MainNav() {
         </button>
       </div>
 
-      {menuOpen && <CategoriesMenu onNavigate={closeMenu} />}
+      {menuOpen && (
+        <CategoriesMenu
+          onNavigate={closeMenu}
+          onPointerEnter={handlePointerEnter}
+          onPointerLeave={handlePointerLeave}
+        />
+      )}
 
       <ExploreShnoupSheet open={shnoupOpen} onClose={() => setShnoupOpen(false)} />
     </nav>
