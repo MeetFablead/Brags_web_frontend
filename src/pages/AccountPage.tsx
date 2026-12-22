@@ -1,7 +1,7 @@
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ExploreShnoupSheet } from '@/components/modals/ExploreShnoupSheet'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { signOut } from '@/store/authSlice'
+import { logoutAccount, selectAuthStatus } from '@/store/authSlice'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -28,6 +28,8 @@ export function AccountPage() {
   const purchasedCount = useAppSelector((state) => state.purchased.items.length)
 
   const dispatch = useAppDispatch()
+  const authStatus = useAppSelector(selectAuthStatus)
+  const isSigningOut = authStatus === 'loading'
   const [shnoupOpen, setShnoupOpen] = useState(false)
 
   const tiles = [
@@ -70,11 +72,12 @@ export function AccountPage() {
         {user ? (
           <button
             type="button"
-            onClick={() => dispatch(signOut())}
-            className="text-navy-900 flex w-fit shrink-0 items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[13px] font-bold transition hover:bg-slate-100"
+            disabled={isSigningOut}
+            onClick={() => dispatch(logoutAccount())}
+            className="text-navy-900 flex w-fit shrink-0 items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[13px] font-bold transition hover:bg-slate-100 disabled:opacity-60"
           >
             <FaArrowRightFromBracket className="h-3.5 w-3.5" aria-hidden="true" />
-            Sign out
+            {isSigningOut ? 'Signing out...' : 'Sign out'}
           </button>
         ) : (
           <Link

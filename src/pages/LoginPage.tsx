@@ -1,9 +1,15 @@
 import { AuthDivider, AuthShell, AuthSubmit, SocialSignIn } from '@/components/auth/AuthShell'
 import { FormField } from '@/components/auth/FormField'
 import { cn } from '@/lib/cn'
-import { useAppDispatch } from '@/store'
-import { signIn, startVerification } from '@/store/authSlice'
-import { useState } from 'react'
+import { useAppDispatch, useAppSelector } from '@/store'
+import {
+  clearAuthError,
+  loginWithPassword,
+  selectAuthError,
+  selectAuthStatus,
+  startVerification,
+} from '@/store/authSlice'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, type Location } from 'react-router-dom'
 import { FaEnvelope, FaLock, FaWandMagicSparkles } from 'react-icons/fa6'
 
@@ -21,10 +27,17 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: Location } | null)?.from
+  const authStatus = useAppSelector(selectAuthStatus)
+  const authError = useAppSelector(selectAuthError)
+  const isLoading = authStatus === 'loading'
 
-  const onSubmit = (event: React.FormEvent) => {
+  useEffect(() => {
+    dispatch(clearAuthError())
+  }, [dispatch])
+
+  const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!email.trim()) return
+    if (!email.trim() || isLoading) return
 
     if (method === 'magic-link') {
       dispatch(startVerification(email.trim()))
@@ -32,8 +45,17 @@ export function LoginPage() {
       return
     }
 
-    dispatch(signIn({ name: email.split('@')[0], email: email.trim() }))
-    navigate(from ? `${from.pathname}${from.search}${from.hash}` : '/account', { replace: true })
+    const result = await dispatch(
+      loginWithPassword({
+        email: email.trim(),
+        password,
+        fcm_token: 'web_fcm_token',
+      }),
+    )
+
+    if (loginWithPassword.fulfilled.match(result)) {
+      navigate(from ? `${from.pathname}${from.search}${from.hash}` : '/account', { replace: true })
+    }
   }
 
   return (
@@ -80,6 +102,14 @@ export function LoginPage() {
       </div>
 
       <form onSubmit={onSubmit} className="mt-4 space-y-4">
+        {authError && (
+          <p
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+          >
+            {authError}
+          </p>
+        )}
         <FormField
           label="Email address"
           icon={FaEnvelope}
@@ -114,7 +144,7 @@ export function LoginPage() {
         )}
 
         <div className="pt-1">
-          <AuthSubmit>
+          <AuthSubmit disabled={isLoading}>
             {method === 'magic-link' ? (
               <>
                 <FaWandMagicSparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -123,7 +153,7 @@ export function LoginPage() {
             ) : (
               <>
                 <FaLock className="h-3.5 w-3.5" aria-hidden="true" />
-                Sign In
+                {isLoading ? 'Signing In...' : 'Sign In'}
               </>
             )}
           </AuthSubmit>

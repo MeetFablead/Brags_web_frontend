@@ -33,7 +33,23 @@ export interface RegisterCustomerResponse {
   }
 }
 
+export interface LoginCustomerPayload {
+  email: string
+  password: string
+  fcm_token: string
+}
+
 export async function registerCustomer(payload: RegisterCustomerPayload) {
   const { data } = await apiClient.post<RegisterCustomerResponse>('customer/register', payload)
+  return data
+}
+
+export async function loginCustomer(payload: LoginCustomerPayload) {
+  const { data } = await apiClient.post<RegisterCustomerResponse>('customer/login', payload)
+  return data
+}
+
+export async function logoutCustomer() {
+  const { data } = await apiClient.post<RegisterCustomerResponse>('customer/logout')
   return data
 }

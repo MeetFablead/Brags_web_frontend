@@ -1,4 +1,10 @@
-import { registerCustomer, type RegisterCustomerPayload } from '@/api/auth'
+import {
+  loginCustomer,
+  logoutCustomer,
+  registerCustomer,
+  type LoginCustomerPayload,
+  type RegisterCustomerPayload,
+} from '@/api/auth'
 import { apiClient, getApiErrorMessage } from '@/api/client'
 import type { RootState } from '@/store'
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
@@ -32,12 +38,23 @@ const initialState: AuthState = {
 
 export const loginWithPassword = createAsyncThunk<
   AuthResponse,
-  { email: string; password: string },
+  LoginCustomerPayload,
   { rejectValue: string }
 >('auth/loginWithPassword', async (credentials, { rejectWithValue }) => {
   try {
-    const { data } = await apiClient.post<AuthResponse>('/auth/login', credentials)
-    return data
+    const res = await loginCustomer(credentials)
+    if (res.success === false) {
+      return rejectWithValue(res.message ?? 'Invalid email or password.')
+    }
+
+    const rawUser = res.user ?? res.data?.user
+    const token = res.token ?? res.access_token ?? res.data?.token ?? res.data?.access_token ?? ''
+    const user: AuthUser = {
+      name: rawUser?.full_name ?? rawUser?.name ?? credentials.email.split('@')[0],
+      email: rawUser?.email ?? credentials.email,
+    }
+
+    return { user, token }
   } catch (error) {
     return rejectWithValue(getApiErrorMessage(error, 'Unable to sign in.'))
   }
@@ -68,6 +85,14 @@ export const registerAccount = createAsyncThunk<
     return { user, token, email: payload.email }
   } catch (error) {
     return rejectWithValue(getApiErrorMessage(error, 'Unable to create account.'))
+  }
+})
+
+export const logoutAccount = createAsyncThunk<void, void>('auth/logoutAccount', async () => {
+  try {
+    await logoutCustomer()
+  } catch {
+    // Always clear local session even if the server token is already expired.
   }
 })
 
@@ -149,6 +174,16 @@ const authSlice = createSlice({
       })
       .addCase(fetchCurrentUser.fulfilled, (state, action) => {
         state.user = action.payload
+      })
+      .addCase(logoutAccount.pending, (state) => {
+        state.status = 'loading'
+      })
+      .addCase(logoutAccount.fulfilled, (state) => {
+        state.user = null
+        state.token = null
+        state.pendingEmail = null
+        state.status = 'idle'
+        state.error = null
       })
   },
 })
