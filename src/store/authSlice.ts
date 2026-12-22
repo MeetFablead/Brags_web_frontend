@@ -1,3 +1,4 @@
+import { registerCustomer, type RegisterCustomerPayload } from '@/api/auth'
 import { apiClient, getApiErrorMessage } from '@/api/client'
 import type { RootState } from '@/store'
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
@@ -43,13 +44,28 @@ export const loginWithPassword = createAsyncThunk<
 })
 
 export const registerAccount = createAsyncThunk<
-  AuthResponse,
-  { name: string; email: string; password: string },
+  { user: AuthUser | null; token: string | null; email: string },
+  RegisterCustomerPayload,
   { rejectValue: string }
 >('auth/registerAccount', async (payload, { rejectWithValue }) => {
   try {
-    const { data } = await apiClient.post<AuthResponse>('/auth/register', payload)
-    return data
+    const res = await registerCustomer(payload)
+    if (res.success === false) {
+      return rejectWithValue(res.message ?? 'Unable to create account.')
+    }
+
+    const rawUser = res.user ?? res.data?.user
+    const token = res.token ?? res.access_token ?? res.data?.token ?? res.data?.access_token ?? null
+    const user: AuthUser | null = rawUser
+      ? {
+        name: rawUser.full_name ?? rawUser.name ?? payload.full_name,
+        email: rawUser.email ?? payload.email,
+      }
+      : token
+        ? { name: payload.full_name, email: payload.email }
+        : null
+
+    return { user, token, email: payload.email }
   } catch (error) {
     return rejectWithValue(getApiErrorMessage(error, 'Unable to create account.'))
   }
@@ -119,9 +135,13 @@ const authSlice = createSlice({
       })
       .addCase(registerAccount.fulfilled, (state, action) => {
         state.status = 'succeeded'
-        state.user = action.payload.user
-        state.token = action.payload.token
-        state.pendingEmail = null
+        if (action.payload.token && action.payload.user) {
+          state.user = action.payload.user
+          state.token = action.payload.token
+          state.pendingEmail = null
+        } else {
+          state.pendingEmail = action.payload.email
+        }
       })
       .addCase(registerAccount.rejected, (state, action) => {
         state.status = 'failed'

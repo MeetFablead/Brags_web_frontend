@@ -7,9 +7,14 @@ import {
 } from '@/components/auth/AuthShell'
 import { FormField } from '@/components/auth/FormField'
 import { passwordIsValid } from '@/lib/password'
-import { useAppDispatch } from '@/store'
-import { startVerification } from '@/store/authSlice'
-import { useState } from 'react'
+import { useAppDispatch, useAppSelector } from '@/store'
+import {
+  clearAuthError,
+  registerAccount,
+  selectAuthError,
+  selectAuthStatus,
+} from '@/store/authSlice'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FaCircleCheck, FaEnvelope, FaLock, FaPhone, FaUser } from 'react-icons/fa6'
 
@@ -26,6 +31,13 @@ export function RegisterPage() {
 
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
+  const authStatus = useAppSelector(selectAuthStatus)
+  const authError = useAppSelector(selectAuthError)
+  const isLoading = authStatus === 'loading'
+
+  useEffect(() => {
+    dispatch(clearAuthError())
+  }, [dispatch])
 
   const mismatch = confirm.length > 0 && confirm !== password
   const ready =
@@ -33,6 +45,27 @@ export function RegisterPage() {
     email.trim().length > 0 &&
     passwordIsValid(password) &&
     password === confirm
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!ready || isLoading) return
+
+    const result = await dispatch(
+      registerAccount({
+        full_name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        password,
+        account_type: 'shopper',
+        fcm_token: 'web_fcm_token',
+        referral_code: '',
+      }),
+    )
+
+    if (registerAccount.fulfilled.match(result)) {
+      navigate(result.payload.token ? '/account' : '/verify')
+    }
+  }
 
   return (
     <AuthShell
@@ -49,14 +82,15 @@ export function RegisterPage() {
         </>
       }
     >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          dispatch(startVerification(email.trim()))
-          navigate('/verify')
-        }}
-        className="space-y-4"
-      >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {authError && (
+          <p
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+          >
+            {authError}
+          </p>
+        )}
         <FormField
           label="Full name"
           icon={FaUser}
@@ -116,7 +150,9 @@ export function RegisterPage() {
         />
 
         <div className="pt-1">
-          <AuthSubmit disabled={!ready}>Create Account</AuthSubmit>
+          <AuthSubmit disabled={!ready || isLoading}>
+            {isLoading ? 'Creating Account...' : 'Create Account'}
+          </AuthSubmit>
         </div>
       </form>
 
