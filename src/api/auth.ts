@@ -44,6 +44,20 @@ export async function registerCustomer(payload: RegisterCustomerPayload) {
   return data
 }
 
+export interface ForgotPasswordPayload {
+  email: string
+}
+
+export interface ForgotPasswordResponse {
+  status?: 'success' | 'error'
+  message?: string
+}
+
+export async function forgotPassword(payload: ForgotPasswordPayload) {
+  const { data } = await apiClient.post<ForgotPasswordResponse>('customer/forgot-password', payload)
+  return data
+}
+
 export async function loginCustomer(payload: LoginCustomerPayload) {
   const { data } = await apiClient.post<RegisterCustomerResponse>('customer/login', payload)
   return data
