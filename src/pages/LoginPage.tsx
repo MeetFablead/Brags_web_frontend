@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn'
 import { useAppDispatch } from '@/store'
 import { signIn, startVerification } from '@/store/authSlice'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, type Location } from 'react-router-dom'
 import { FaEnvelope, FaLock, FaWandMagicSparkles } from 'react-icons/fa6'
 
 type Method = 'magic-link' | 'password'
@@ -19,6 +19,8 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
+  const location = useLocation()
+  const from = (location.state as { from?: Location } | null)?.from
 
   const onSubmit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -26,12 +28,12 @@ export function LoginPage() {
 
     if (method === 'magic-link') {
       dispatch(startVerification(email.trim()))
-      navigate('/magic-link')
+      navigate('/magic-link', { state: { from } })
       return
     }
 
     dispatch(signIn({ name: email.split('@')[0], email: email.trim() }))
-    navigate('/account')
+    navigate(from ? `${from.pathname}${from.search}${from.hash}` : '/account', { replace: true })
   }
 
   return (

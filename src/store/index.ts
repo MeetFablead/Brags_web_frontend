@@ -1,22 +1,70 @@
-import authReducer from '@/store/authSlice'
+import { setupApiInterceptors } from '@/api/client'
+import authReducer, { signOut } from '@/store/authSlice'
 import basketReducer from '@/store/basketSlice'
 import purchasedReducer from '@/store/purchasedSlice'
 import savedBusinessesReducer from '@/store/savedBusinessesSlice'
 import wishlistReducer from '@/store/wishlistSlice'
-import { configureStore } from '@reduxjs/toolkit'
+import { combineReducers, configureStore } from '@reduxjs/toolkit'
 import { useDispatch, useSelector } from 'react-redux'
+import {
+  FLUSH,
+  PAUSE,
+  PERSIST,
+  PURGE,
+  REGISTER,
+  REHYDRATE,
+  persistReducer,
+  persistStore,
+  type WebStorage,
+} from 'redux-persist'
 
-export const store = configureStore({
-  reducer: {
-    auth: authReducer,
-    basket: basketReducer,
-    purchased: purchasedReducer,
-    savedBusinesses: savedBusinessesReducer,
-    wishlist: wishlistReducer,
+/** Explicit WebStorage adapter avoids Vite CJS/ESM default-export interop issues. */
+const storage: WebStorage = {
+  getItem: (key) => Promise.resolve(window.localStorage.getItem(key)),
+  setItem: (key, value) => {
+    window.localStorage.setItem(key, value)
+    return Promise.resolve()
   },
+  removeItem: (key) => {
+    window.localStorage.removeItem(key)
+    return Promise.resolve()
+  },
+}
+
+const rootReducer = combineReducers({
+  auth: authReducer,
+  basket: basketReducer,
+  purchased: purchasedReducer,
+  savedBusinesses: savedBusinessesReducer,
+  wishlist: wishlistReducer,
 })
 
-export type RootState = ReturnType<typeof store.getState>
+const persistConfig = {
+  key: 'brags-root',
+  storage,
+  whitelist: ['auth', 'basket', 'purchased', 'savedBusinesses', 'wishlist'],
+}
+
+const persistedReducer = persistReducer(persistConfig, rootReducer)
+
+export const store = configureStore({
+  reducer: persistedReducer,
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware({
+      serializableCheck: {
+        ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
+      },
+    }),
+})
+
+export const persistor = persistStore(store)
+
+setupApiInterceptors(
+  () => store.getState().auth.token,
+  () => store.dispatch(signOut()),
+)
+
+export type RootState = ReturnType<typeof rootReducer>
 export type AppDispatch = typeof store.dispatch
 
 export const useAppDispatch = useDispatch.withTypes<AppDispatch>()

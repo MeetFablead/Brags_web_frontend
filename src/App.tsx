@@ -1,3 +1,4 @@
+import { ProtectedRoute, PublicOnlyRoute } from '@/components/auth/RouteGuards'
 import { SiteLayout } from '@/components/layout/SiteLayout'
 import { AccountPage } from '@/pages/AccountPage'
 import { AccountSettingsPage } from '@/pages/AccountSettingsPage'
@@ -32,7 +33,7 @@ function App() {
   return (
     <Routes>
       <Route element={<SiteLayout />}>
-        {/* A. Core discovery & shopping */}
+        {/* Public discovery, shopping & support routes */}
         <Route path="/" element={<HomePage />} />
         <Route path="/categories" element={<AllCategoriesPage />} />
         <Route path="/search" element={<SearchResultsPage />} />
@@ -43,30 +44,32 @@ function App() {
         <Route path="/business/:id" element={<BusinessProfilePage />} />
         <Route path="/shnoupons" element={<ShnouponsPage />} />
         <Route path="/explore-shnoup" element={<ExploreShnoupPage />} />
-
-        {/* B. Basket, Wishlist & history */}
         <Route path="/basket" element={<BasketPage />} />
         <Route path="/wishlist" element={<WishlistPage />} />
-        <Route path="/purchased" element={<PurchasedItemsPage />} />
-
-        {/* C. Authentication */}
-        <Route path="/signin" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/magic-link" element={<MagicLinkSentPage />} />
-        <Route path="/verify" element={<OtpVerificationPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-
-        {/* D. Account, support & legal */}
-        <Route path="/account" element={<AccountPage />} />
-        <Route path="/settings" element={<AccountSettingsPage />} />
-        <Route path="/change-password" element={<ChangePasswordPage />} />
-        <Route path="/notifications" element={<NotificationsPage />} />
-        <Route path="/delete-account" element={<DeleteAccountPage />} />
         <Route path="/help" element={<HelpPage />} />
         <Route path="/privacy" element={<LegalPage />} />
         <Route path="/terms" element={<LegalPage />} />
         <Route path="/cookies" element={<LegalPage />} />
+
+        {/* Public-only authentication routes (redirect signed-in users) */}
+        <Route element={<PublicOnlyRoute />}>
+          <Route path="/signin" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/magic-link" element={<MagicLinkSentPage />} />
+          <Route path="/verify" element={<OtpVerificationPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+        </Route>
+
+        {/* Protected routes (require signed-in user) */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/settings" element={<AccountSettingsPage />} />
+          <Route path="/change-password" element={<ChangePasswordPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/delete-account" element={<DeleteAccountPage />} />
+          <Route path="/purchased" element={<PurchasedItemsPage />} />
+        </Route>
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>
