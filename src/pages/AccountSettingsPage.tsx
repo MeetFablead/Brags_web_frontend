@@ -1,14 +1,89 @@
 import { PageHeader } from '@/components/layout/PageHeader'
 import { searchLocations } from '@/data/homeContent'
-import { useState } from 'react'
+import { useAppDispatch, useAppSelector } from '@/store'
+import { selectAuthUser, updateUser } from '@/store/authSlice'
+import {
+  clearProfileError,
+  fetchProfile,
+  saveProfileAvatar,
+  saveProfileJson,
+  selectProfile,
+  selectProfileError,
+  selectProfileSaving,
+} from '@/store/profileSlice'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FaCheck, FaShieldHalved } from 'react-icons/fa6'
+import { FaCamera, FaCheck, FaShieldHalved } from 'react-icons/fa6'
 
 export function AccountSettingsPage() {
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const dispatch = useAppDispatch()
+  const authUser = useAppSelector(selectAuthUser)
+  const profile = useAppSelector(selectProfile)
+  const saving = useAppSelector(selectProfileSaving)
+  const profileError = useAppSelector(selectProfileError)
+
+  const [name, setName] = useState<string | null>(null)
+  const [email, setEmail] = useState<string | null>(null)
+  const [phone, setPhone] = useState<string | null>(null)
   const [location, setLocation] = useState('United Kingdom')
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+
+  const displayName = name ?? profile?.full_name ?? authUser?.name ?? ''
+  const displayEmail = email ?? profile?.email ?? authUser?.email ?? ''
+  const displayPhone = phone ?? profile?.phone ?? ''
+  const displayAvatar = avatarPreview ?? profile?.avatar ?? null
+
+  useEffect(() => {
+    dispatch(clearProfileError())
+    dispatch(fetchProfile())
+  }, [dispatch])
+
+  const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setAvatarFile(file)
+    setAvatarPreview(URL.createObjectURL(file))
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (saving) return
+    setSaved(false)
+
+    const trimmedName = displayName.trim()
+    const trimmedPhone = displayPhone.trim()
+
+    let ok = false
+    if (avatarFile) {
+      const formData = new FormData()
+      formData.append('full_name', trimmedName)
+      formData.append('phone', trimmedPhone)
+      formData.append('avatar', avatarFile)
+      const result = await dispatch(saveProfileAvatar(formData))
+      ok = saveProfileAvatar.fulfilled.match(result)
+      if (ok) setAvatarFile(null)
+    } else {
+      const [first_name = '', ...rest] = trimmedName.split(/\s+/)
+      const last_name = rest.join(' ')
+      const result = await dispatch(
+        saveProfileJson({
+          full_name: trimmedName,
+          first_name,
+          last_name,
+          phone: trimmedPhone,
+          account_type: profile?.account_type ?? 'shopper',
+        }),
+      )
+      ok = saveProfileJson.fulfilled.match(result)
+    }
+
+    if (ok) {
+      dispatch(updateUser({ name: trimmedName }))
+      setSaved(true)
+    }
+  }
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
@@ -20,21 +95,70 @@ export function AccountSettingsPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            setSaved(true)
-          }}
+          onSubmit={handleSubmit}
           className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 lg:col-span-2"
         >
+          {profileError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+            >
+              {profileError}
+            </p>
+          )}
+
+          <div className="flex items-center gap-4">
+            <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
+              {displayAvatar ? (
+                <img src={displayAvatar} alt="Avatar preview" className="h-full w-full object-cover" />
+              ) : (
+                <div className="text-navy-800 grid h-full w-full place-items-center text-lg font-extrabold">
+                  {(displayName || displayEmail || 'B').charAt(0).toUpperCase()}
+                </div>
+              )}
+            </div>
+            <div>
+              <label
+                htmlFor="avatar-upload"
+                className="hover:border-accent-400 inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-1.5 text-[12px] font-semibold text-slate-700 transition"
+              >
+                <FaCamera className="h-3 w-3" aria-hidden="true" />
+                Change avatar
+              </label>
+              <input
+                id="avatar-upload"
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarChange}
+                className="sr-only"
+              />
+              <p className="mt-1 text-[11px] text-slate-500">JPG, PNG or WebP.</p>
+            </div>
+          </div>
+
           <div>
             <label htmlFor="name" className="text-[13px] font-semibold text-slate-700">
               Display name
             </label>
             <input
               id="name"
-              value={name}
+              value={displayName}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
+              className="focus:border-accent-500 mt-1.5 h-11 w-full rounded-lg border border-slate-300 px-3 text-[14px] outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="phone" className="text-[13px] font-semibold text-slate-700">
+              Phone number
+            </label>
+            <input
+              id="phone"
+              type="tel"
+              value={displayPhone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+44 7700 900123"
               className="focus:border-accent-500 mt-1.5 h-11 w-full rounded-lg border border-slate-300 px-3 text-[14px] outline-none"
             />
           </div>
@@ -46,7 +170,7 @@ export function AccountSettingsPage() {
             <input
               id="email"
               type="email"
-              value={email}
+              value={displayEmail}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               className="focus:border-accent-500 mt-1.5 h-11 w-full rounded-lg border border-slate-300 px-3 text-[14px] outline-none"
@@ -77,9 +201,10 @@ export function AccountSettingsPage() {
           <div className="flex items-center gap-3 border-t border-slate-200 pt-4">
             <button
               type="submit"
-              className="bg-accent-500 hover:bg-accent-600 rounded-full px-6 py-2.5 text-[13px] font-bold text-white transition"
+              disabled={saving}
+              className="bg-accent-500 hover:bg-accent-600 rounded-full px-6 py-2.5 text-[13px] font-bold text-white transition disabled:opacity-60"
             >
-              Save changes
+              {saving ? 'Saving...' : 'Save changes'}
             </button>
 
             {saved && (

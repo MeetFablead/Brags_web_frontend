@@ -1,5 +1,6 @@
 import {
   forgotPassword,
+  deleteCustomerAccount,
   loginCustomer,
   logoutCustomer,
   registerCustomer,
@@ -117,6 +118,20 @@ export const logoutAccount = createAsyncThunk<void, void>('auth/logoutAccount', 
   }
 })
 
+export const deleteAccount = createAsyncThunk<void, void, { rejectValue: string }>(
+  'auth/deleteAccount',
+  async (_, { rejectWithValue }) => {
+    try {
+      const res = await deleteCustomerAccount()
+      if (res.success === false) {
+        return rejectWithValue(res.message ?? 'Unable to delete account.')
+      }
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Unable to delete account.'))
+    }
+  },
+)
+
 export const fetchCurrentUser = createAsyncThunk<AuthUser, void, { rejectValue: string }>(
   'auth/fetchCurrentUser',
   async (_, { rejectWithValue }) => {
@@ -218,6 +233,21 @@ const authSlice = createSlice({
         state.pendingEmail = null
         state.status = 'idle'
         state.error = null
+      })
+      .addCase(deleteAccount.pending, (state) => {
+        state.status = 'loading'
+        state.error = null
+      })
+      .addCase(deleteAccount.fulfilled, (state) => {
+        state.user = null
+        state.token = null
+        state.pendingEmail = null
+        state.status = 'idle'
+        state.error = null
+      })
+      .addCase(deleteAccount.rejected, (state, action) => {
+        state.status = 'failed'
+        state.error = action.payload ?? 'Unable to delete account.'
       })
   },
 })
