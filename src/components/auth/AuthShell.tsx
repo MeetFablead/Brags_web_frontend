@@ -1,5 +1,6 @@
 import bragsLogo from '@/assets/brags-logo.png'
 import { PageHeader, type Crumb } from '@/components/layout/PageHeader'
+import { Loader2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 /** The BRAGS wordmark flanked by rules, as the auth screens are drawn. */
@@ -63,16 +64,19 @@ export function AuthShell({
 export function AuthSubmit({
   children,
   disabled,
+  loading,
 }: {
   children: React.ReactNode
   disabled?: boolean
+  loading?: boolean
 }) {
   return (
     <button
       type="submit"
-      disabled={disabled}
+      disabled={disabled || loading}
       className="bg-navy-800 hover:bg-navy-900 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold text-white transition disabled:cursor-not-allowed disabled:bg-slate-300"
     >
+      {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
       {children}
     </button>
   )

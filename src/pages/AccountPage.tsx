@@ -17,7 +17,7 @@ import {
   FaTrash,
   FaUserGear,
 } from 'react-icons/fa6'
-import { Pointer } from 'lucide-react'
+import { Loader2, Pointer } from 'lucide-react'
 
 /** Screen 17 — Account & Settings. */
 export function AccountPage() {
@@ -76,7 +76,11 @@ export function AccountPage() {
             onClick={() => dispatch(logoutAccount())}
             className="text-navy-900 flex w-fit shrink-0 items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[13px] font-bold transition hover:bg-slate-100 disabled:opacity-60"
           >
-            <FaArrowRightFromBracket className="h-3.5 w-3.5" aria-hidden="true" />
+            {isSigningOut ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <FaArrowRightFromBracket className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
             {isSigningOut ? 'Signing out...' : 'Sign out'}
           </button>
         ) : (
