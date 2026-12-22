@@ -1,6 +1,13 @@
 import { PageHeader } from '@/components/layout/PageHeader'
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useAppDispatch, useAppSelector } from '@/store'
+import {
+  clearAuthError,
+  deleteAccount,
+  selectAuthError,
+  selectAuthStatus,
+} from '@/store/authSlice'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { FaTriangleExclamation } from 'react-icons/fa6'
 
 const CONSEQUENCES = [
@@ -13,6 +20,24 @@ const CONSEQUENCES = [
 export function DeleteAccountPage() {
   const [confirmed, setConfirmed] = useState(false)
   const [requested, setRequested] = useState(false)
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const authStatus = useAppSelector(selectAuthStatus)
+  const authError = useAppSelector(selectAuthError)
+  const isDeleting = authStatus === 'loading'
+
+  useEffect(() => {
+    dispatch(clearAuthError())
+  }, [dispatch])
+
+  const handleDelete = async () => {
+    if (!confirmed || isDeleting) return
+    const result = await dispatch(deleteAccount())
+    if (deleteAccount.fulfilled.match(result)) {
+      setRequested(true)
+      navigate('/')
+    }
+  }
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
@@ -78,14 +103,23 @@ export function DeleteAccountPage() {
                 </span>
               </label>
 
+              {authError && (
+                <p
+                  role="alert"
+                  className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+                >
+                  {authError}
+                </p>
+              )}
+
               <div className="mt-5 flex flex-wrap gap-3 border-t border-slate-200 pt-4">
                 <button
                   type="button"
-                  disabled={!confirmed}
-                  onClick={() => setRequested(true)}
+                  disabled={!confirmed || isDeleting}
+                  onClick={handleDelete}
                   className="rounded-full bg-red-600 px-6 py-2.5 text-[13px] font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                 >
-                  Delete my account
+                  {isDeleting ? 'Deleting...' : 'Delete my account'}
                 </button>
                 <Link
                   to="/settings"

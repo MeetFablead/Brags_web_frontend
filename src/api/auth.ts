@@ -53,3 +53,8 @@ export async function logoutCustomer() {
   const { data } = await apiClient.post<RegisterCustomerResponse>('customer/logout')
   return data
 }
+
+export async function deleteCustomerAccount() {
+  const { data } = await apiClient.delete<RegisterCustomerResponse>('customer/delete-account')
+  return data
+}

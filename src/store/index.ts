@@ -1,6 +1,7 @@
 import { setupApiInterceptors } from '@/api/client'
 import authReducer, { signOut } from '@/store/authSlice'
 import basketReducer from '@/store/basketSlice'
+import profileReducer from '@/store/profileSlice'
 import purchasedReducer from '@/store/purchasedSlice'
 import savedBusinessesReducer from '@/store/savedBusinessesSlice'
 import wishlistReducer from '@/store/wishlistSlice'
@@ -34,6 +35,7 @@ const storage: WebStorage = {
 const rootReducer = combineReducers({
   auth: authReducer,
   basket: basketReducer,
+  profile: profileReducer,
   purchased: purchasedReducer,
   savedBusinesses: savedBusinessesReducer,
   wishlist: wishlistReducer,
