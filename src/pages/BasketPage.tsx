@@ -1,10 +1,12 @@
 import { BasketCountdown } from '@/components/catalogue/BasketCountdown'
+import { QuantityStepper } from '@/components/catalogue/QuantityStepper'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { ConfirmDialog } from '@/components/modals/ConfirmDialog'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { clearBasket, removeFromBasket, setQuantity } from '@/store/basketSlice'
 import { markPurchased } from '@/store/purchasedSlice'
 import { toggleWishlist } from '@/store/wishlistSlice'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   FaArrowUpRightFromSquare,
@@ -15,9 +17,12 @@ import {
   FaTrash,
 } from 'react-icons/fa6'
 
+type ConfirmAction = { type: 'remove'; id: string; title: string } | { type: 'clear' } | null
+
 export function BasketPage() {
   const items = useAppSelector((state) => state.basket.items)
   const dispatch = useAppDispatch()
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null)
 
   /** When the 60 minutes run out the item moves to the Wishlist, as promised. */
   const expire = useCallback(
@@ -81,23 +86,12 @@ export function BasketPage() {
                 </div>
 
                 <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
-                  <label className="sr-only" htmlFor={`qty-${listing.id}`}>
-                    Quantity for {listing.title}
-                  </label>
-                  <select
-                    id={`qty-${listing.id}`}
+                  <QuantityStepper
+                    size="sm"
                     value={quantity}
-                    onChange={(e) =>
-                      dispatch(setQuantity({ id: listing.id, quantity: Number(e.target.value) }))
-                    }
-                    className="h-9 cursor-pointer rounded-full border border-slate-300 bg-white px-3 text-[13px] font-semibold text-slate-800 outline-none"
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
+                    label={`Quantity for ${listing.title}`}
+                    onChange={(next) => dispatch(setQuantity({ id: listing.id, quantity: next }))}
+                  />
 
                   <a
                     href="https://example.com"
@@ -135,7 +129,9 @@ export function BasketPage() {
 
                   <button
                     type="button"
-                    onClick={() => dispatch(removeFromBasket(listing.id))}
+                    onClick={() =>
+                      setConfirmAction({ type: 'remove', id: listing.id, title: listing.title })
+                    }
                     aria-label={`Remove ${listing.title} from Basket`}
                     className="grid h-9 w-9 place-items-center rounded-full border border-slate-300 text-slate-500 transition hover:border-red-300 hover:text-red-500"
                   >
@@ -153,7 +149,7 @@ export function BasketPage() {
             </p>
             <button
               type="button"
-              onClick={() => dispatch(clearBasket())}
+              onClick={() => setConfirmAction({ type: 'clear' })}
               className="shrink-0 rounded-full border border-slate-300 bg-white px-5 py-2 text-[12px] font-semibold text-slate-700 transition hover:border-red-300 hover:text-red-500"
             >
               Empty Basket
@@ -161,6 +157,22 @@ export function BasketPage() {
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={() => {
+          if (confirmAction?.type === 'remove') dispatch(removeFromBasket(confirmAction.id))
+          else if (confirmAction?.type === 'clear') dispatch(clearBasket())
+        }}
+        title={confirmAction?.type === 'clear' ? 'Empty Basket?' : 'Remove item?'}
+        message={
+          confirmAction?.type === 'clear'
+            ? 'Are you sure you want to remove all items from your Basket?'
+            : `Are you sure you want to remove "${confirmAction?.title ?? ''}" from your Basket?`
+        }
+        confirmLabel={confirmAction?.type === 'clear' ? 'Empty Basket' : 'Remove'}
+      />
     </div>
   )
 }

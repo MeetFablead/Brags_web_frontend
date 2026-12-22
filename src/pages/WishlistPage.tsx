@@ -1,8 +1,10 @@
 import { PageHeader } from '@/components/layout/PageHeader'
+import { ConfirmDialog } from '@/components/modals/ConfirmDialog'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { addToBasket } from '@/store/basketSlice'
 import { removeSavedBusiness } from '@/store/savedBusinessesSlice'
 import { removeFromWishlist } from '@/store/wishlistSlice'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   FaArrowUpRightFromSquare,
@@ -13,10 +15,16 @@ import {
   FaTrash,
 } from 'react-icons/fa6'
 
+type ConfirmRemoval =
+  | { type: 'item'; id: string; label: string }
+  | { type: 'business'; id: string; label: string }
+  | null
+
 export function WishlistPage() {
   const items = useAppSelector((state) => state.wishlist.items)
   const businesses = useAppSelector((state) => state.savedBusinesses.items)
   const dispatch = useAppDispatch()
+  const [confirmRemoval, setConfirmRemoval] = useState<ConfirmRemoval>(null)
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
@@ -74,7 +82,9 @@ export function WishlistPage() {
 
                 <button
                   type="button"
-                  onClick={() => dispatch(removeFromWishlist(listing.id))}
+                  onClick={() =>
+                    setConfirmRemoval({ type: 'item', id: listing.id, label: listing.title })
+                  }
                   aria-label={`Remove ${listing.title} from Wishlist`}
                   className="grid h-9 w-9 place-items-center rounded-full border border-slate-300 text-slate-500 transition hover:border-red-300 hover:text-red-500"
                 >
@@ -148,7 +158,9 @@ export function WishlistPage() {
                 </a>
                 <button
                   type="button"
-                  onClick={() => dispatch(removeSavedBusiness(business.id))}
+                  onClick={() =>
+                    setConfirmRemoval({ type: 'business', id: business.id, label: business.name })
+                  }
                   aria-label={`Remove ${business.name} from saved businesses`}
                   className="grid h-8 w-8 place-items-center rounded-full border border-slate-300 text-slate-500 transition hover:border-red-300 hover:text-red-500"
                 >
@@ -159,6 +171,23 @@ export function WishlistPage() {
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={confirmRemoval !== null}
+        onClose={() => setConfirmRemoval(null)}
+        onConfirm={() => {
+          if (confirmRemoval?.type === 'item') dispatch(removeFromWishlist(confirmRemoval.id))
+          else if (confirmRemoval?.type === 'business')
+            dispatch(removeSavedBusiness(confirmRemoval.id))
+        }}
+        title={confirmRemoval?.type === 'business' ? 'Remove saved business?' : 'Remove saved item?'}
+        message={
+          confirmRemoval?.type === 'business'
+            ? `Are you sure you want to remove "${confirmRemoval.label}" from your saved businesses?`
+            : `Are you sure you want to remove "${confirmRemoval?.label ?? ''}" from your Wishlist?`
+        }
+        confirmLabel="Remove"
+      />
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { SupportChatbot } from '@/components/support/SupportChatbot'
 import { cn } from '@/lib/cn'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FaCheck, FaCircleQuestion, FaHeadset, FaPlus } from 'react-icons/fa6'
+import { FaCheck, FaChevronRight, FaCircleQuestion, FaHeadset, FaPlus } from 'react-icons/fa6'
 
 const FAQS = [
   {
@@ -169,7 +169,7 @@ export function HelpPage() {
 
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="text-[14px] font-bold text-slate-900">Legal</h2>
-            <ul className="mt-2 space-y-1.5">
+            <ul className="mt-2 divide-y divide-slate-100">
               {[
                 { label: 'Privacy Policy', to: '/privacy' },
                 { label: 'Terms of Service', to: '/terms' },
@@ -178,9 +178,10 @@ export function HelpPage() {
                 <li key={item.to}>
                   <Link
                     to={item.to}
-                    className="hover:text-accent-600 text-[12px] text-slate-600 transition"
+                    className="hover:text-accent-600 -mx-2 flex items-center justify-between rounded-lg px-2 py-2.5 text-[12px] font-medium text-slate-700 transition hover:bg-slate-50"
                   >
-                    {item.label}
+                    <span>{item.label}</span>
+                    <FaChevronRight className="h-2.5 w-2.5 text-slate-400" aria-hidden="true" />
                   </Link>
                 </li>
               ))}

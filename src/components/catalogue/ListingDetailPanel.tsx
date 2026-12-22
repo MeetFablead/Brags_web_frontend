@@ -1,4 +1,5 @@
 import { ListingGallery } from '@/components/catalogue/ListingGallery'
+import { QuantityStepper } from '@/components/catalogue/QuantityStepper'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { ReportContentSheet } from '@/components/modals/ReportContentSheet'
 import { cn } from '@/lib/cn'
@@ -14,7 +15,6 @@ import {
   FaArrowUpRightFromSquare,
   FaCalendarCheck,
   FaCheck,
-  FaChevronDown,
   FaCopy,
   FaEnvelope,
   FaFlag,
@@ -23,8 +23,6 @@ import {
   FaShareNodes,
   FaTag,
 } from 'react-icons/fa6'
-
-const QUANTITIES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 const CTA_COPY: Record<CallToAction, { label: string; icon: typeof FaGlobe }> = {
   shop: { label: 'Shop Now', icon: FaArrowUpRightFromSquare },
@@ -228,27 +226,7 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
 
           {/* Quantity + Add to Basket */}
           <div className="mt-5 flex items-center gap-3">
-            <div className="relative">
-              <label htmlFor="listing-quantity" className="sr-only">
-                Quantity
-              </label>
-              <select
-                id="listing-quantity"
-                value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
-                className="h-11 cursor-pointer appearance-none rounded-full border border-slate-300 bg-white pr-9 pl-5 text-[14px] font-semibold text-slate-800 outline-none"
-              >
-                {QUANTITIES.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-              <FaChevronDown
-                className="pointer-events-none absolute top-1/2 right-4 h-3 w-3 -translate-y-1/2 text-slate-500"
-                aria-hidden="true"
-              />
-            </div>
+            <QuantityStepper value={quantity} onChange={setQuantity} />
 
             <button
               type="button"
