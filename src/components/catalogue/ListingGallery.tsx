@@ -1,3 +1,4 @@
+import { VideoPreviewModal } from '@/components/modals/VideoPreviewModal'
 import { cn } from '@/lib/cn'
 import type { GalleryItem } from '@/types/catalogue'
 import { Play } from 'lucide-react'
@@ -5,6 +6,7 @@ import { useState } from 'react'
 
 export function ListingGallery({ gallery, title }: { gallery: GalleryItem[]; title: string }) {
   const [selectedId, setSelectedId] = useState(gallery[0]?.id)
+  const [videoOpen, setVideoOpen] = useState(false)
   const selected = gallery.find((item) => item.id === selectedId) ?? gallery[0]
 
   return (
@@ -16,6 +18,7 @@ export function ListingGallery({ gallery, title }: { gallery: GalleryItem[]; tit
         {selected.isVideo && (
           <button
             type="button"
+            onClick={() => setVideoOpen(true)}
             aria-label={`Play video for ${title}`}
             className="absolute inset-0 grid place-items-center"
           >
@@ -66,6 +69,14 @@ export function ListingGallery({ gallery, title }: { gallery: GalleryItem[]; tit
           )
         })}
       </ul>
+
+      <VideoPreviewModal
+        open={videoOpen}
+        onClose={() => setVideoOpen(false)}
+        title={title}
+        posterUrl={selected.imageUrl}
+        videoUrl={selected.videoUrl}
+      />
     </div>
   )
 }

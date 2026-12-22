@@ -3,7 +3,7 @@ import { latestShnoupons } from '@/data/homeContent'
 import { cn } from '@/lib/cn'
 import { Heart } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 export function LatestShnoupons() {
   return (
@@ -29,9 +29,13 @@ export function LatestShnoupons() {
 function ShnouponCard({ shnoupon }: { shnoupon: (typeof latestShnoupons)[number] }) {
   // Local-only until the API layer lands.
   const [saved, setSaved] = useState(false)
+  const navigate = useNavigate()
 
   return (
-    <article className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+    <article
+      onClick={() => navigate('/shnoupons')}
+      className="cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition hover:shadow-md"
+    >
       <div className="relative">
         <img
           src={shnoupon.imageUrl}
@@ -47,7 +51,11 @@ function ShnouponCard({ shnoupon }: { shnoupon: (typeof latestShnoupons)[number]
       <div className="flex items-start justify-between gap-2 px-3 py-2.5">
         <div className="min-w-0">
           <h3 className="truncate text-[13px] font-bold text-slate-900">
-            <Link to="/shnoupons" className="hover:underline">
+            <Link
+              to="/shnoupons"
+              onClick={(e) => e.stopPropagation()}
+              className="hover:underline"
+            >
               {shnoupon.title}
             </Link>
           </h3>
@@ -56,7 +64,10 @@ function ShnouponCard({ shnoupon }: { shnoupon: (typeof latestShnoupons)[number]
 
         <button
           type="button"
-          onClick={() => setSaved((v) => !v)}
+          onClick={(e) => {
+            e.stopPropagation()
+            setSaved((v) => !v)
+          }}
           aria-pressed={saved}
           aria-label={
             saved ? `Remove ${shnoupon.title} from Wishlist` : `Save ${shnoupon.title} to Wishlist`

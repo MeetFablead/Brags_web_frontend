@@ -1,10 +1,12 @@
+import { VideoPreviewModal } from '@/components/modals/VideoPreviewModal'
 import { cn } from '@/lib/cn'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { addToBasket } from '@/store/basketSlice'
 import { toggleWishlist } from '@/store/wishlistSlice'
 import type { CallToAction, Listing } from '@/types/catalogue'
 import { ExternalLink, Heart, Play } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 
 const CTA_LABEL: Record<CallToAction, string> = {
   shop: 'Add to Basket',
@@ -36,19 +38,27 @@ interface ListingCardProps {
 
 export function ListingCard({ listing, className }: ListingCardProps) {
   const dispatch = useAppDispatch()
+  const navigate = useNavigate()
   const saved = useAppSelector((state) => state.wishlist.items.some((i) => i.id === listing.id))
+  const [videoOpen, setVideoOpen] = useState(false)
 
   const isWebCard = listing.source === 'web-card'
+  const listingUrl = !isWebCard ? `/listing/${listing.id}` : null
   const priceLabel = formatPrice(listing)
 
   return (
-    <article
-      className={cn(
-        'group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white',
-        'shadow-sm transition hover:shadow-md',
-        className,
-      )}
-    >
+    <>
+      <article
+        onClick={() => {
+          if (listingUrl) navigate(listingUrl)
+        }}
+        className={cn(
+          'group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white',
+          'shadow-sm transition hover:shadow-md',
+          listingUrl && 'cursor-pointer',
+          className,
+        )}
+      >
       {/* Media */}
       <div className="relative aspect-square overflow-hidden bg-slate-100">
         <img
@@ -79,12 +89,14 @@ export function ListingCard({ listing, className }: ListingCardProps) {
         {listing.hasVideo && (
           <button
             type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setVideoOpen(true)
+            }}
             aria-label={`Play video for ${listing.title}`}
-            className="absolute inset-0 grid place-items-center"
+            className="absolute top-1/2 left-1/2 z-10 grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white backdrop-blur-sm transition hover:scale-105 hover:bg-black/75"
           >
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition group-hover:bg-black/70">
-              <Play className="h-4 w-4 translate-x-px fill-current" aria-hidden="true" />
-            </span>
+            <Play className="h-4 w-4 translate-x-px fill-current" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -104,7 +116,10 @@ export function ListingCard({ listing, className }: ListingCardProps) {
 
           <button
             type="button"
-            onClick={() => dispatch(toggleWishlist(listing))}
+            onClick={(e) => {
+              e.stopPropagation()
+              dispatch(toggleWishlist(listing))
+            }}
             aria-pressed={saved}
             aria-label={
               saved ? `Remove ${listing.title} from Wishlist` : `Save ${listing.title} to Wishlist`
@@ -121,7 +136,11 @@ export function ListingCard({ listing, className }: ListingCardProps) {
           <h3 className="line-clamp-2 text-[13px] leading-snug font-semibold text-slate-800">
             {/* Registered listings open their listing page; web cards go
                 straight to the external site via their call to action. */}
-            <Link to={`/listing/${listing.id}`} className="hover:underline">
+            <Link
+              to={`/listing/${listing.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="hover:underline"
+            >
               {listing.title}
             </Link>
           </h3>
@@ -131,7 +150,8 @@ export function ListingCard({ listing, className }: ListingCardProps) {
 
         <button
           type="button"
-          onClick={() => {
+          onClick={(e) => {
+            e.stopPropagation()
             // Only "Add to Basket" collects the item; the other calls to action
             // hand the consumer over to the business's own site (brief §06).
             if (listing.cta === 'shop') dispatch(addToBasket({ listing }))
@@ -145,5 +165,16 @@ export function ListingCard({ listing, className }: ListingCardProps) {
         </button>
       </div>
     </article>
+
+      <VideoPreviewModal
+        open={videoOpen}
+        onClose={() => setVideoOpen(false)}
+        title={listing.title}
+        posterUrl={listing.imageUrl}
+        videoUrl={listing.videoUrl}
+        businessName={listing.businessName}
+        listingUrl={listingUrl}
+      />
+    </>
   )
 }
