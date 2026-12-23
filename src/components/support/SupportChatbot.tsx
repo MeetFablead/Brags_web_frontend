@@ -178,7 +178,7 @@ export function SupportChatbot() {
               </p>
             )}
 
-            <ul className="no-scrollbar flex gap-1.5 overflow-x-auto pb-2">
+            <ul className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto pb-2">
               {menuStatus === 'loading' && chips.length === 0
                 ? Array.from({ length: 3 }, (_, index) => (
                   <li key={index} aria-hidden="true">
