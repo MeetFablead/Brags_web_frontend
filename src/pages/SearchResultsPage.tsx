@@ -2,11 +2,20 @@ import { ListingCard } from '@/components/catalogue/ListingCard'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { FilterSheet } from '@/components/modals/FilterSheet'
 import { LocationPickerSheet } from '@/components/modals/LocationPickerSheet'
-import { allListings, suggestedSearches, webCards } from '@/data/homeContent'
+import { suggestedSearches } from '@/data/homeContent'
 import { cn } from '@/lib/cn'
 import { emptyFilters, type SearchFilters } from '@/lib/searchFilters'
+import { videoToListing } from '@/lib/videoListing'
+import { useAppDispatch, useAppSelector } from '@/store'
+import {
+  searchVideoResults,
+  selectVideoSearchBrands,
+  selectVideoSearchError,
+  selectVideoSearchResults,
+  selectVideoSearchStatus,
+} from '@/store/catalogueSlice'
 import type { Listing } from '@/types/catalogue'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   FaArrowUpRightFromSquare,
@@ -40,13 +49,45 @@ export function SearchResultsPage() {
     setSearchParams(params, { replace: true })
   }
 
-  // No API yet: results are drawn from the fixtures and filtered locally.
-  const businessResults = useMemo(() => {
-    const pool = allListings.filter((listing) => listing.source === 'business')
-    return applyFilters(pool, filters)
-  }, [filters])
+  const dispatch = useAppDispatch()
+  const results = useAppSelector(selectVideoSearchResults)
+  const brands = useAppSelector(selectVideoSearchBrands)
+  const searchStatus = useAppSelector(selectVideoSearchStatus)
+  const searchError = useAppSelector(selectVideoSearchError)
 
-  const externalResults = mode === 'ai' ? webCards.slice(0, 3) : []
+  // The query lives in the URL, so a new search is simply a new location.
+  useEffect(() => {
+    if (!query) return
+    const promise = dispatch(
+      searchVideoResults({
+        q: query,
+        ...(location && location !== 'United Kingdom' ? { location } : {}),
+      }),
+    )
+    return () => promise.abort()
+  }, [dispatch, query, location])
+
+  // Registered business content and AI-discovered web cards are kept apart so
+  // the two stay visually distinguishable (brief §05).
+  const { businessResults, externalResults } = useMemo(() => {
+    const listings = results.map((item) => ({
+      listing: videoToListing(item),
+      isWebCard: item.is_web_card,
+    }))
+
+    return {
+      businessResults: applyFilters(
+        listings.filter((r) => !r.isWebCard).map((r) => r.listing),
+        filters,
+      ),
+      // The brief caps external recommendations at three, and Classic Search
+      // covers registered content only.
+      externalResults:
+        mode === 'ai' ? listings.filter((r) => r.isWebCard).map((r) => r.listing).slice(0, 3) : [],
+    }
+  }, [results, filters, mode])
+
+  const isSearching = searchStatus === 'loading'
   const total = businessResults.length + externalResults.length
   const activeFilters = describeFilters(filters)
 
@@ -54,9 +95,32 @@ export function SearchResultsPage() {
     <div className="mx-auto w-full max-w-[1280px] px-4 pt-4 pb-10">
       <PageHeader
         title={query ? `Results for “${query}”` : 'Search'}
-        subtitle={`${total} ${total === 1 ? 'result' : 'results'}`}
+        subtitle={
+          isSearching ? 'Searching...' : `${total} ${total === 1 ? 'result' : 'results'}`
+        }
         crumbs={[{ label: 'Search' }]}
       />
+
+      {searchError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+        >
+          {searchError}
+          {query && (
+            <>
+              {' '}
+              <button
+                type="button"
+                onClick={() => void dispatch(searchVideoResults({ q: query }))}
+                className="font-semibold underline underline-offset-2"
+              >
+                Try again
+              </button>
+            </>
+          )}
+        </p>
+      )}
 
       {/* AI / Classic toggle */}
       <div role="tablist" aria-label="Search mode" className="bg-tile mb-3 grid w-full max-w-sm grid-cols-2 rounded-full p-1">
@@ -126,24 +190,68 @@ export function SearchResultsPage() {
         </button>
       </div>
 
-      {total === 0 ? (
+      {isSearching ? (
+        <div aria-busy="true" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index}>
+              <div className="aspect-square animate-pulse rounded-xl bg-slate-200" />
+              <div className="mt-2 h-3 w-2/3 animate-pulse rounded bg-slate-200" />
+              <div className="mt-1.5 h-3 w-1/2 animate-pulse rounded bg-slate-100" />
+            </div>
+          ))}
+        </div>
+      ) : total === 0 && brands.length === 0 ? (
         <EmptyState query={query} onClearFilters={() => setFilters(emptyFilters)} />
       ) : (
         <>
-          <section
-            aria-label="Results from registered businesses"
-            className="bg-tile rounded-2xl border border-slate-200 p-4 sm:p-5"
-          >
-            <h2 className="mb-4 text-base font-bold text-slate-900 sm:text-lg">
-              {query ? `Search results – “${query}”` : 'Search results'}
-            </h2>
+          {brands.length > 0 && (
+            <section aria-label="Matching businesses" className="mb-6">
+              <h2 className="mb-3 text-base font-bold text-slate-900 sm:text-lg">Businesses</h2>
+              <ul className="flex flex-wrap gap-3">
+                {brands.map((brand) => (
+                  <li key={`${brand.seller_id ?? 'b'}-${brand.brand_id ?? brand.store_name}`}>
+                    <Link
+                      to={`/business/${brand.seller_id ?? brand.brand_id ?? ''}`}
+                      className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1.5 pr-4 pl-1.5 transition hover:border-slate-300 hover:shadow-sm"
+                    >
+                      <img
+                        src={brand.avatar_url}
+                        alt=""
+                        loading="lazy"
+                        className="h-8 w-8 shrink-0 rounded-full object-cover"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-bold text-slate-900">
+                          {brand.store_name}
+                        </span>
+                        <span className="block text-[11px] text-slate-500">
+                          {brand.follower_count}{' '}
+                          {brand.follower_count === 1 ? 'follower' : 'followers'}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-              {businessResults.map((listing) => (
-                <ListingCard key={listing.id} listing={listing} />
-              ))}
-            </div>
-          </section>
+          {businessResults.length > 0 && (
+            <section
+              aria-label="Results from registered businesses"
+              className="bg-tile rounded-2xl border border-slate-200 p-4 sm:p-5"
+            >
+              <h2 className="mb-4 text-base font-bold text-slate-900 sm:text-lg">
+                {query ? `Search results – “${query}”` : 'Search results'}
+              </h2>
+
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                {businessResults.map((listing) => (
+                  <ListingCard key={listing.id} listing={listing} />
+                ))}
+              </div>
+            </section>
+          )}
 
           {externalResults.length > 0 && (
             <section aria-label="Results from the open web" className="mt-6">

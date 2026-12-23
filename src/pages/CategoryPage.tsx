@@ -1,12 +1,13 @@
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
 import { SectionHeading } from '@/components/home/SectionHeading'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { listingsFor } from '@/data/homeContent'
 import { cn } from '@/lib/cn'
+import { videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
   fetchCategories,
   fetchCategoryDetail,
+  fetchCategoryVideos,
   findCategoryBySlug,
   selectCategories,
   selectCategoriesError,
@@ -14,6 +15,9 @@ import {
   selectCategoryDetail,
   selectCategoryDetailError,
   selectCategoryDetailStatus,
+  selectCategoryVideos,
+  selectCategoryVideosError,
+  selectCategoryVideosStatus,
 } from '@/store/catalogueSlice'
 import { useEffect, useMemo } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -30,6 +34,9 @@ export function CategoryPage() {
   const detail = useAppSelector(selectCategoryDetail)
   const detailStatus = useAppSelector(selectCategoryDetailStatus)
   const detailError = useAppSelector(selectCategoryDetailError)
+  const categoryVideos = useAppSelector(selectCategoryVideos)
+  const videosStatus = useAppSelector(selectCategoryVideosStatus)
+  const videosError = useAppSelector(selectCategoryVideosError)
 
   // The detail endpoint takes a numeric id, so a slug route is resolved
   // against the cached tree. A numeric route param is used as-is.
@@ -52,6 +59,35 @@ export function CategoryPage() {
 
   // While moving between categories the store still holds the previous one.
   const current = detail && (detail.slug === slug || String(detail.id) === slug) ? detail : null
+
+  // The feed identifies subcategories by id, not slug.
+  const activeChildId = useMemo(
+    () => (activeSub ? current?.children.find((c) => c.slug === activeSub)?.id : undefined),
+    [current, activeSub],
+  )
+
+  // Listings for this category come from the shared discovery feed.
+  useEffect(() => {
+    if (categoryId !== null) {
+      void dispatch(fetchCategoryVideos({ categoryId, childCategoryId: activeChildId }))
+    }
+  }, [dispatch, categoryId, activeChildId])
+
+  /**
+   * The feed is not known to filter by category server-side, so matches are
+   * narrowed here as well. A subcategory matches on `child_category_id`; the
+   * "All" view matches anything under the parent.
+   */
+  const listingsIn = useMemo(() => {
+    return (childId?: number) =>
+      categoryVideos
+        .filter((item) =>
+          childId !== undefined
+            ? item.child_category_id === childId
+            : categoryId === null || item.category_id === categoryId,
+        )
+        .map(videoToListing)
+  }, [categoryVideos, categoryId])
 
   const resolving = categoryId === null && (treeStatus === 'idle' || treeStatus === 'loading')
   const isLoading = resolving || detailStatus === 'loading'
@@ -93,15 +129,29 @@ export function CategoryPage() {
 
   if (!current) return null
 
-  const listings = listingsFor(activeSub ? `${current.slug}-${activeSub}` : current.slug, 10)
+  const listings = listingsIn(activeChildId)
   const activeChild = current.children.find((child) => child.slug === activeSub)
   const activeLabel = activeChild?.name ?? activeSub
+  const listingsLoading = videosStatus === 'loading'
+
+  // The parent view groups by subcategory; a subcategory with nothing
+  // published is dropped rather than shown as an empty row.
+  const groupedChildren =
+    activeSub === null
+      ? current.children
+          .map((child) => ({ child, childListings: listingsIn(child.id) }))
+          .filter((group) => group.childListings.length > 0)
+      : []
+
+  const resultsLabel = listingsLoading
+    ? 'Loading results...'
+    : `${listings.length} ${listings.length === 1 ? 'result' : 'results'}`
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
       <PageHeader
         title={activeLabel ?? current.name}
-        subtitle={`${listings.length} results`}
+        subtitle={resultsLabel}
         crumbs={
           activeLabel
             ? [{ label: current.name, to: `/category/${current.slug}` }, { label: activeLabel }]
@@ -109,12 +159,26 @@ export function CategoryPage() {
         }
       />
 
-      {error && (
+      {(error ?? videosError) && (
         <p
           role="alert"
           className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
         >
-          {error}
+          {error ?? videosError}
+          {videosError && categoryId !== null && (
+            <>
+              {' '}
+              <button
+                type="button"
+                onClick={() =>
+                  void dispatch(fetchCategoryVideos({ categoryId, childCategoryId: activeChildId }))
+                }
+                className="font-semibold underline underline-offset-2"
+              >
+                Try again
+              </button>
+            </>
+          )}
         </p>
       )}
 
@@ -163,9 +227,22 @@ export function CategoryPage() {
         </ul>
       </div>
 
-      {!activeSub && current.children.length > 0 ? (
+      {listingsLoading ? (
+        <div
+          aria-busy="true"
+          className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5"
+        >
+          {Array.from({ length: 10 }, (_, index) => (
+            <div key={index}>
+              <div className="aspect-square animate-pulse rounded-xl bg-slate-200" />
+              <div className="mt-2 h-3 w-2/3 animate-pulse rounded bg-slate-200" />
+              <div className="mt-1.5 h-3 w-1/2 animate-pulse rounded bg-slate-100" />
+            </div>
+          ))}
+        </div>
+      ) : groupedChildren.length > 0 ? (
         <div className="space-y-10">
-          {current.children.map((child) => (
+          {groupedChildren.map(({ child, childListings }) => (
             <section key={child.id} aria-labelledby={`cat-child-${child.id}`}>
               <SectionHeading
                 id={`cat-child-${child.id}`}
@@ -173,12 +250,15 @@ export function CategoryPage() {
                 actionLabel="See all"
                 actionTo={`/category/${current.slug}?sub=${encodeURIComponent(child.slug)}`}
               />
-              <ListingGrid listings={listingsFor(`${current.slug}-${child.slug}`, 5)} />
+              <ListingGrid listings={childListings.slice(0, 5)} />
             </section>
           ))}
         </div>
       ) : (
-        <ListingGrid listings={listings} />
+        <ListingGrid
+          listings={listings}
+          emptyMessage="Nothing has been published in this category yet."
+        />
       )}
     </div>
   )
