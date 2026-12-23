@@ -144,7 +144,7 @@ export function LoginPage() {
         )}
 
         <div className="pt-1">
-          <AuthSubmit disabled={isLoading}>
+          <AuthSubmit disabled={isLoading} loading={isLoading}>
             {method === 'magic-link' ? (
               <>
                 <FaWandMagicSparkles className="h-3.5 w-3.5" aria-hidden="true" />

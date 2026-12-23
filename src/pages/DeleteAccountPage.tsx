@@ -6,6 +6,7 @@ import {
   selectAuthError,
   selectAuthStatus,
 } from '@/store/authSlice'
+import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FaTriangleExclamation } from 'react-icons/fa6'
@@ -117,8 +118,9 @@ export function DeleteAccountPage() {
                   type="button"
                   disabled={!confirmed || isDeleting}
                   onClick={handleDelete}
-                  className="rounded-full bg-red-600 px-6 py-2.5 text-[13px] font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                  className="inline-flex items-center gap-2 rounded-full bg-red-600 px-6 py-2.5 text-[13px] font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                 >
+                  {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
                   {isDeleting ? 'Deleting...' : 'Delete my account'}
                 </button>
                 <Link

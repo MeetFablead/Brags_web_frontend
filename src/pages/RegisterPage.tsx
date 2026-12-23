@@ -150,7 +150,7 @@ export function RegisterPage() {
         />
 
         <div className="pt-1">
-          <AuthSubmit disabled={!ready || isLoading}>
+          <AuthSubmit disabled={!ready || isLoading} loading={isLoading}>
             {isLoading ? 'Creating Account...' : 'Create Account'}
           </AuthSubmit>
         </div>
