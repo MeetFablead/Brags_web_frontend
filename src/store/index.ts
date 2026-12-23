@@ -6,6 +6,7 @@ import catalogueReducer from '@/store/catalogueSlice'
 import profileReducer from '@/store/profileSlice'
 import purchasedReducer from '@/store/purchasedSlice'
 import savedBusinessesReducer from '@/store/savedBusinessesSlice'
+import supportReducer from '@/store/supportSlice'
 import wishlistReducer from '@/store/wishlistSlice'
 import { combineReducers, configureStore } from '@reduxjs/toolkit'
 import { useDispatch, useSelector } from 'react-redux'
@@ -42,6 +43,7 @@ const rootReducer = combineReducers({
   profile: profileReducer,
   purchased: purchasedReducer,
   savedBusinesses: savedBusinessesReducer,
+  support: supportReducer,
   wishlist: wishlistReducer,
 })
 
