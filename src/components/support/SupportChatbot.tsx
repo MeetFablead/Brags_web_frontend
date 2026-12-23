@@ -1,76 +1,79 @@
 import { cn } from '@/lib/cn'
+import { useAppDispatch, useAppSelector } from '@/store'
+import {
+  DEFAULT_QUICK_REPLIES,
+  askAssistant,
+  clearChatError,
+  loadChatbotMenu,
+  selectChatBotName,
+  selectChatError,
+  selectChatMenu,
+  selectChatMenuError,
+  selectChatMenuStatus,
+  selectChatMessages,
+  selectChatQuickReplies,
+  selectChatStatus,
+} from '@/store/supportSlice'
 import { useEffect, useRef, useState } from 'react'
 import { FaCommentDots, FaPaperPlane, FaXmark } from 'react-icons/fa6'
 
-interface Message {
-  id: number
-  from: 'bot' | 'you'
-  text: string
-}
-
-const GREETING: Message = {
-  id: 0,
-  from: 'bot',
-  text: 'Hi — I’m the Brags assistant. Ask me about searching, your Basket, Shnoupons or your account. I can hand you to a human if you need one.',
-}
-
-const QUICK_REPLIES = [
-  'How long do Basket items last?',
-  'How do I use a Shnoupon?',
-  'I need to speak to someone',
-]
-
-/** Canned answers until the support backend is connected. */
-const ANSWERS: { match: RegExp; reply: string }[] = [
-  {
-    match: /basket|60|sixty|expire/i,
-    reply: 'Items stay in your Basket for 60 minutes. Each one shows a live countdown, and when it runs out the item moves to your Wishlist automatically.',
-  },
-  {
-    match: /shnoupon|code|offer|discount/i,
-    reply: 'Sign in, open the offer and tap Reveal code. Copy it, then apply it at checkout on the business’s own website. The business sets the terms and expiry.',
-  },
-  {
-    match: /human|agent|someone|support|person/i,
-    reply: 'No problem — I’ve drafted a support case for you. Head to “My support cases” and our team will reply within one working day.',
-  },
-  {
-    match: /sign in|login|password|magic link/i,
-    reply: 'We send a single-use magic link that expires after 10 minutes. You can also use a 6-digit code, an email and password, or Google and Apple.',
-  },
-  {
-    match: /delete|account|data/i,
-    reply: 'Account settings → Delete account removes your Brags and Shnoup data. We email you a confirmation link first, and you can cancel before you confirm.',
-  },
-]
-
-function answerFor(question: string) {
+/** Renders the assistant's **bold** markdown and keeps its line breaks. */
+function RichText({ text }: { text: string }) {
   return (
-    ANSWERS.find((entry) => entry.match.test(question))?.reply ??
-    'I’m not sure about that one yet. Try the FAQs above, or open a support case and a person will come back to you within one working day.'
+    <>
+      {text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+        part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+          <strong key={index}>{part.slice(2, -2)}</strong>
+        ) : (
+          part
+        ),
+      )}
+    </>
   )
 }
 
 /** Screen 19 — the support chatbot, docked bottom-right of the Help centre. */
 export function SupportChatbot() {
   const [open, setOpen] = useState(false)
-  const [messages, setMessages] = useState<Message[]>([GREETING])
   const [draft, setDraft] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
 
+  const dispatch = useAppDispatch()
+  const messages = useAppSelector(selectChatMessages)
+  const quickReplies = useAppSelector(selectChatQuickReplies)
+  const status = useAppSelector(selectChatStatus)
+  const error = useAppSelector(selectChatError)
+  const botName = useAppSelector(selectChatBotName)
+  const menu = useAppSelector(selectChatMenu)
+  const menuStatus = useAppSelector(selectChatMenuStatus)
+  const menuError = useAppSelector(selectChatMenuError)
+  const isSending = status === 'loading'
+
+  // The assistant's own suggestions win once it has replied; before that the
+  // chips come from the menu endpoint, and only then from the built-in list.
+  const chips = quickReplies.length
+    ? quickReplies
+    : menu.length
+      ? menu.map((item) => item.title)
+      : menuStatus === 'loading'
+        ? []
+        : DEFAULT_QUICK_REPLIES
+
+  useEffect(() => {
+    if (open && menuStatus === 'idle') {
+      void dispatch(loadChatbotMenu())
+    }
+  }, [dispatch, open, menuStatus])
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
-  }, [messages, open])
+  }, [messages, open, isSending, error])
 
   const send = (text: string) => {
     const question = text.trim()
-    if (!question) return
+    if (!question || isSending) return
 
-    setMessages((prev) => [
-      ...prev,
-      { id: prev.length, from: 'you', text: question },
-      { id: prev.length + 1, from: 'bot', text: answerFor(question) },
-    ])
+    void dispatch(askAssistant(question))
     setDraft('')
   }
 
@@ -96,40 +99,89 @@ export function SupportChatbot() {
           className="fixed right-4 bottom-20 z-40 flex max-h-[70vh] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:right-6 sm:bottom-24"
         >
           <header className="bg-navy-800 px-4 py-3 text-white">
-            <p className="text-[13px] font-extrabold">Brags assistant</p>
+            <p className="text-[13px] font-extrabold">{botName ?? 'Brags assistant'}</p>
             <p className="text-[11px] text-white/70">Answers in seconds · available 24/7</p>
           </header>
 
-          <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
+          <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3" aria-live="polite">
             {messages.map((message) => (
               <p
                 key={message.id}
                 className={cn(
-                  'max-w-[85%] rounded-2xl px-3.5 py-2 text-[12px] leading-relaxed',
+                  'max-w-[85%] rounded-2xl px-3.5 py-2 text-[12px] leading-relaxed whitespace-pre-line',
                   message.from === 'bot'
                     ? 'bg-tile text-slate-700'
                     : 'bg-accent-500 ml-auto text-white',
                 )}
               >
-                {message.text}
+                <RichText text={message.text} />
               </p>
             ))}
+
+            {isSending && (
+              <p className="bg-tile max-w-[85%] rounded-2xl px-3.5 py-2 text-[12px] text-slate-500">
+                <span className="sr-only">The assistant is typing</span>
+                <span aria-hidden="true" className="animate-pulse">
+                  • • •
+                </span>
+              </p>
+            )}
+
+            {error && (
+              <p
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+              >
+                {error}{' '}
+                <button
+                  type="button"
+                  onClick={() => dispatch(clearChatError())}
+                  className="font-bold underline"
+                >
+                  Dismiss
+                </button>
+              </p>
+            )}
+
             <div ref={endRef} />
           </div>
 
           <div className="border-t border-slate-200 px-4 py-2">
+            {menuError && (
+              <p
+                role="alert"
+                className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-[11px] font-medium text-red-700"
+              >
+                {menuError}{' '}
+                <button
+                  type="button"
+                  onClick={() => void dispatch(loadChatbotMenu())}
+                  className="font-bold underline"
+                >
+                  Retry
+                </button>
+              </p>
+            )}
+
             <ul className="no-scrollbar flex gap-1.5 overflow-x-auto pb-2">
-              {QUICK_REPLIES.map((reply) => (
-                <li key={reply}>
-                  <button
-                    type="button"
-                    onClick={() => send(reply)}
-                    className="bg-tile text-navy-800 hover:bg-tile-hover rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition"
-                  >
-                    {reply}
-                  </button>
-                </li>
-              ))}
+              {menuStatus === 'loading' && chips.length === 0
+                ? Array.from({ length: 3 }, (_, index) => (
+                  <li key={index} aria-hidden="true">
+                    <span className="block h-[26px] w-28 animate-pulse rounded-full bg-slate-100" />
+                  </li>
+                ))
+                : chips.map((reply) => (
+                  <li key={reply}>
+                    <button
+                      type="button"
+                      onClick={() => send(reply)}
+                      disabled={isSending}
+                      className="bg-tile text-navy-800 hover:bg-tile-hover rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition disabled:opacity-50"
+                    >
+                      {reply}
+                    </button>
+                  </li>
+                ))}
             </ul>
 
             <form
@@ -147,12 +199,14 @@ export function SupportChatbot() {
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Type your question…"
-                className="focus:border-accent-500 h-10 min-w-0 flex-1 rounded-full border border-slate-300 px-4 text-[13px] outline-none"
+                disabled={isSending}
+                className="focus:border-accent-500 h-10 min-w-0 flex-1 rounded-full border border-slate-300 px-4 text-[13px] outline-none disabled:bg-slate-50"
               />
               <button
                 type="submit"
                 aria-label="Send message"
-                className="bg-accent-500 hover:bg-accent-600 grid h-10 w-10 shrink-0 place-items-center rounded-full text-white transition"
+                disabled={isSending || draft.trim().length === 0}
+                className="bg-accent-500 hover:bg-accent-600 grid h-10 w-10 shrink-0 place-items-center rounded-full text-white transition disabled:bg-slate-300"
               >
                 <FaPaperPlane className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
