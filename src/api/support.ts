@@ -32,6 +32,7 @@ export interface FaqItem {
   id?: number | string
   question?: string
   answer?: string
+  reply?: string
   title?: string
   content?: string
   q?: string

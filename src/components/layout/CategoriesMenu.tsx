@@ -113,17 +113,15 @@ export function CategoriesMenu({
                       </li>
                     ))}
 
-                    {category.children.length > MAX_SUBCATEGORIES && (
-                      <li>
-                        <Link
-                          to={`/category/${category.slug}`}
-                          onClick={onNavigate}
-                          className="text-accent-500 hover:text-accent-600 block text-[12px] font-semibold transition"
-                        >
-                          View all
-                        </Link>
-                      </li>
-                    )}
+                    <li>
+                      <Link
+                        to={`/category/${category.slug}`}
+                        onClick={onNavigate}
+                        className="text-accent-500 hover:text-accent-600 block pt-0.5 text-[12px] font-semibold transition"
+                      >
+                        Explore All
+                      </Link>
+                    </li>
                   </ul>
                 )}
               </div>

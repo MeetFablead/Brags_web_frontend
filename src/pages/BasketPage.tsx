@@ -100,7 +100,7 @@ export function BasketPage() {
                     className="bg-website hover:bg-website-hover text-navy-900 flex items-center gap-2 rounded-full px-4 py-2 text-[12px] font-bold transition"
                   >
                     <FaArrowUpRightFromSquare className="h-3 w-3" aria-hidden="true" />
-                    Visit Website
+                    View &amp; Buy
                   </a>
 
                   <button
@@ -112,7 +112,7 @@ export function BasketPage() {
                     className="hover:border-accent-400 flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-700 transition"
                   >
                     <FaCheck className="h-3 w-3" aria-hidden="true" />
-                    Mark as purchased
+                    I Purchased This
                   </button>
 
                   <button

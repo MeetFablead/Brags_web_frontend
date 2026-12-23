@@ -20,7 +20,7 @@ function formatPrice(listing: Listing) {
 
   if (priceMode === 'on-application') return 'Price on application'
   if (priceMode === 'hidden') return subLabel ?? ''
-  if (price === undefined) return ''
+  if (price === undefined || price <= 0) return subLabel ?? ''
 
   const formatted = new Intl.NumberFormat('en-GB', {
     style: 'currency',
@@ -40,6 +40,9 @@ export function ListingCard({ listing, className }: ListingCardProps) {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const saved = useAppSelector((state) => state.wishlist.items.some((i) => i.id === listing.id))
+  const inBasket = useAppSelector((state) =>
+    state.basket.items.some((i) => i.listing.id === listing.id),
+  )
   const [videoOpen, setVideoOpen] = useState(false)
 
   const isWebCard = listing.source === 'web-card'
@@ -71,6 +74,12 @@ export function ListingCard({ listing, className }: ListingCardProps) {
         {listing.offer && (
           <span className="bg-navy-800 absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase">
             {listing.offer}
+          </span>
+        )}
+
+        {(inBasket || saved) && (
+          <span className="bg-accent-500 absolute top-2 right-2 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">
+            {inBasket ? 'In Basket' : 'Saved'}
           </span>
         )}
 

@@ -1,4 +1,5 @@
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
+import { SectionHeading } from '@/components/home/SectionHeading'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { listingsFor } from '@/data/homeContent'
 import { cn } from '@/lib/cn'
@@ -162,7 +163,23 @@ export function CategoryPage() {
         </ul>
       </div>
 
-      <ListingGrid listings={listings} />
+      {!activeSub && current.children.length > 0 ? (
+        <div className="space-y-10">
+          {current.children.map((child) => (
+            <section key={child.id} aria-labelledby={`cat-child-${child.id}`}>
+              <SectionHeading
+                id={`cat-child-${child.id}`}
+                title={child.name}
+                actionLabel="See all"
+                actionTo={`/category/${current.slug}?sub=${encodeURIComponent(child.slug)}`}
+              />
+              <ListingGrid listings={listingsFor(`${current.slug}-${child.slug}`, 5)} />
+            </section>
+          ))}
+        </div>
+      ) : (
+        <ListingGrid listings={listings} />
+      )}
     </div>
   )
 }

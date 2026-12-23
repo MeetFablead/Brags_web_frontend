@@ -1,6 +1,8 @@
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { unmarkPurchased } from '@/store/purchasedSlice'
+import { Search } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FaArrowUpRightFromSquare, FaClockRotateLeft, FaRotateLeft } from 'react-icons/fa6'
 
@@ -13,14 +15,61 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', {
 export function PurchasedItemsPage() {
   const items = useAppSelector((state) => state.purchased.items)
   const dispatch = useAppDispatch()
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<'recent' | 'az' | 'za'>('recent')
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = q
+      ? items.filter(
+          ({ listing }) =>
+            listing.title.toLowerCase().includes(q) ||
+            listing.businessName.toLowerCase().includes(q),
+        )
+      : [...items]
+
+    if (sort === 'az') list.sort((a, b) => a.listing.title.localeCompare(b.listing.title))
+    if (sort === 'za') list.sort((a, b) => b.listing.title.localeCompare(a.listing.title))
+    return list
+  }, [items, query, sort])
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
       <PageHeader
-        title="Purchased Items"
+        title="My Purchases"
         subtitle={`${items.length} ${items.length === 1 ? 'item' : 'items'} you have marked as purchased`}
-        crumbs={[{ label: 'Account', to: '/account' }, { label: 'Purchased Items' }]}
+        crumbs={[{ label: 'Account', to: '/account' }, { label: 'My Purchases' }]}
       />
+
+      {items.length > 0 && (
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by item or business..."
+              aria-label="Search purchases"
+              className="focus:border-accent-500 h-10 w-full rounded-full border border-slate-300 bg-white pr-4 pl-9 text-[13px] outline-none"
+            />
+          </div>
+
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as 'recent' | 'az' | 'za')}
+            aria-label="Sort purchases"
+            className="h-10 rounded-full border border-slate-300 bg-white px-4 text-[13px] font-medium text-slate-700 outline-none"
+          >
+            <option value="recent">Most recent</option>
+            <option value="az">Name: A to Z</option>
+            <option value="za">Name: Z to A</option>
+          </select>
+        </div>
+      )}
 
       <p className="bg-tile text-navy-800 mb-4 rounded-lg px-4 py-2.5 text-[12px] font-medium">
         You mark these yourself. Brags does not confirm or verify purchases made on a
@@ -45,7 +94,7 @@ export function PurchasedItemsPage() {
         </div>
       ) : (
         <ul className="space-y-3">
-          {items.map(({ listing, markedAt }) => (
+          {filteredItems.map(({ listing, markedAt }) => (
             <li
               key={listing.id}
               className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-3"

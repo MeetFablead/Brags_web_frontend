@@ -107,7 +107,7 @@ export function HelpPage() {
     apiFaqs.length > 0
       ? apiFaqs.map((item) => ({
           q: item.question ?? item.title ?? item.q ?? '',
-          a: item.answer ?? item.content ?? item.a ?? '',
+          a: item.reply ?? item.answer ?? item.content ?? item.a ?? '',
         }))
       : FAQS
 
@@ -153,7 +153,7 @@ export function HelpPage() {
         {(
           [
             { id: 'faqs', label: 'FAQs', icon: FaCircleQuestion },
-            { id: 'cases', label: 'My support cases', icon: FaHeadset },
+            { id: 'cases', label: 'Support Case Log', icon: FaHeadset },
           ] as const
         ).map((item) => (
           <button

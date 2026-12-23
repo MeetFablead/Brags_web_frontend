@@ -20,6 +20,7 @@ import { LoginPage } from '@/pages/LoginPage'
 import { MagicLinkSentPage } from '@/pages/MagicLinkSentPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
+import { OurStoryPage } from '@/pages/OurStoryPage'
 import { OtpVerificationPage } from '@/pages/OtpVerificationPage'
 import { PurchasedItemsPage } from '@/pages/PurchasedItemsPage'
 import { RegisterPage } from '@/pages/RegisterPage'
@@ -47,6 +48,7 @@ function App() {
         <Route path="/basket" element={<BasketPage />} />
         <Route path="/wishlist" element={<WishlistPage />} />
         <Route path="/help" element={<HelpPage />} />
+        <Route path="/our-story" element={<OurStoryPage />} />
         <Route path="/privacy" element={<LegalPage />} />
         <Route path="/terms" element={<LegalPage />} />
         <Route path="/cookies" element={<LegalPage />} />

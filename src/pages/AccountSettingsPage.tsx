@@ -26,7 +26,7 @@ export function AccountSettingsPage() {
   const [name, setName] = useState<string | null>(null)
   const [email, setEmail] = useState<string | null>(null)
   const [phone, setPhone] = useState<string | null>(null)
-  const [location, setLocation] = useState('United Kingdom')
+  const [location, setLocation] = useState('UK-Wide')
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)

@@ -5,6 +5,7 @@ import { LatestShnoupons } from '@/components/home/LatestShnoupons'
 import { ListingSection } from '@/components/home/ListingSection'
 import { LocalBusinesses } from '@/components/home/LocalBusinesses'
 import { NewsletterStrip } from '@/components/home/NewsletterStrip'
+import { OurStoryBanner } from '@/components/home/OurStoryBanner'
 import { PromoBanners } from '@/components/home/PromoBanners'
 import { RegistrationPrompt } from '@/components/home/RegistrationPrompt'
 import { featuredProducts, recentlyViewed } from '@/data/homeContent'
@@ -41,6 +42,8 @@ export function HomePage() {
       />
 
       <HowItWorks />
+
+      <OurStoryBanner />
 
       <RegistrationPrompt />
 

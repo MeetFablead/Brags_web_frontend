@@ -1,5 +1,5 @@
+import { AskWynListingWidget } from '@/components/catalogue/AskWynListingWidget'
 import { ListingGallery } from '@/components/catalogue/ListingGallery'
-import { QuantityStepper } from '@/components/catalogue/QuantityStepper'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { ReportContentSheet } from '@/components/modals/ReportContentSheet'
 import { cn } from '@/lib/cn'
@@ -64,12 +64,14 @@ function formatPrice(listing: ListingDetail) {
 export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
   const dispatch = useAppDispatch()
   const signedIn = useAppSelector((state) => state.auth.user !== null)
+  const inBasket = useAppSelector((state) =>
+    state.basket.items.some((i) => i.listing.id === listing.id),
+  )
   const saved = useAppSelector((state) => state.wishlist.items.some((i) => i.id === listing.id))
   const purchased = useAppSelector((state) =>
     state.purchased.items.some((i) => i.listing.id === listing.id),
   )
 
-  const [quantity, setQuantity] = useState(1)
   const [codeRevealed, setCodeRevealed] = useState(false)
   const [codeCopied, setCodeCopied] = useState(false)
   const [shared, setShared] = useState(false)
@@ -213,40 +215,43 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
             </div>
           )}
 
-          <ul className="mt-4 space-y-1.5">
-            {listing.assurances.map((assurance) => (
-              <li key={assurance} className="flex items-center gap-2">
-                <FaCheck className="h-3.5 w-3.5 shrink-0 text-[#2fa84f]" aria-hidden="true" />
-                <span className="text-[13px] font-semibold text-slate-800">{assurance}</span>
-              </li>
-            ))}
-          </ul>
-
           <p className="mt-4 text-[13px] leading-relaxed text-slate-600">{listing.description}</p>
 
-          {/* Quantity + Add to Basket */}
-          <div className="mt-5 flex items-center gap-3">
-            <QuantityStepper value={quantity} onChange={setQuantity} />
+          <AskWynListingWidget listing={listing} />
+
+          {/* Primary actions: Add to Basket + Add to Wishlist */}
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => dispatch(addToBasket({ listing: asListing(listing), quantity: 1 }))}
+              className="bg-basket hover:bg-basket-hover h-11 rounded-full px-6 text-[14px] font-bold text-slate-900 transition"
+            >
+              {inBasket ? 'Added to Basket' : 'Add to Basket'}
+            </button>
 
             <button
               type="button"
-              onClick={() => dispatch(addToBasket({ listing: asListing(listing), quantity }))}
-              className="bg-basket hover:bg-basket-hover h-11 flex-1 rounded-full px-6 text-[14px] font-bold text-slate-900 transition"
+              onClick={guarded('save items to your Wishlist', () =>
+                dispatch(toggleWishlist(asListing(listing))),
+              )}
+              className="border-navy-800 text-navy-800 hover:bg-tile flex h-11 items-center justify-center gap-2 rounded-full border bg-white px-6 text-[14px] font-bold transition"
             >
-              Add to Basket
+              <Heart className={cn('h-4 w-4', saved && 'fill-navy-800 text-navy-800')} />
+              {saved ? 'Saved to Wishlist' : 'Add to Wishlist'}
             </button>
           </div>
 
-          {/* External call to action */}
-          <a
-            href={listing.externalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-accent-500 hover:bg-accent-600 mt-3 flex h-11 items-center justify-center gap-2 rounded-full text-[14px] font-bold text-white transition"
-          >
-            <CtaIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            {cta.label}
-          </a>
+          {inBasket && (
+            <a
+              href={listing.externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-website hover:bg-website-hover text-navy-900 mt-3 flex h-11 items-center justify-center gap-2 rounded-full text-[14px] font-bold transition"
+            >
+              <CtaIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              View &amp; Buy
+            </a>
+          )}
           <p className="mt-1.5 text-center text-[11px] text-slate-500">
             You will be taken to {listing.businessName}&rsquo;s own website to complete this.
           </p>

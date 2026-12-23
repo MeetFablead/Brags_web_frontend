@@ -118,10 +118,11 @@ export function BusinessProfilePage() {
 
             {/* Contact actions */}
             <div className="mt-3 flex flex-wrap gap-2">
-              <ContactAction icon={FaGlobe} label="Website" href="https://example.com" />
-              <ContactAction icon={FaPhone} label="Call" href="tel:+441150000000" />
+              <ContactAction icon={FaGlobe} label="Website Link" href="https://example.com" />
+              <ContactAction icon={FaPhone} label="Call Now" href="tel:+441150000000" />
               <ContactAction icon={FaEnvelope} label="Email" href="mailto:hello@example.com" />
               <ContactAction icon={FaWhatsapp} label="WhatsApp" href="https://wa.me/441150000000" />
+              <ContactAction icon={FaGlobe} label="View Reviews" href="https://example.com/reviews" />
             </div>
           </div>
 
@@ -140,13 +141,16 @@ export function BusinessProfilePage() {
               type="button"
               onClick={onSave}
               aria-pressed={saved}
-              aria-label={saved ? 'Remove saved business' : 'Save this business'}
+              aria-label={saved ? 'Unfollow this business' : 'Follow this business'}
               className={cn(
-                'hover:border-accent-400 grid h-10 w-10 place-items-center rounded-full border border-slate-300 transition',
-                saved ? 'text-badge border-[#f3b7cb]' : 'text-slate-500',
+                'hover:border-accent-400 flex h-10 items-center gap-1.5 rounded-full border px-4 text-[13px] font-semibold transition',
+                saved
+                  ? 'border-badge text-badge bg-pink-50/60'
+                  : 'border-slate-300 text-slate-700',
               )}
             >
               <Heart className={cn('h-4 w-4', saved && 'fill-badge')} />
+              {saved ? 'Following' : 'Follow'}
             </button>
 
             <button

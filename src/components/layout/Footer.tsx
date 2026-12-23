@@ -1,4 +1,4 @@
-import bragsLogo from '@/assets/brags-logo.png'
+import bragsLogoWhite from '@/assets/brags-logo-white.png'
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaXTwitter } from 'react-icons/fa6'
 import { Link } from 'react-router-dom'
 
@@ -15,6 +15,7 @@ const FOOTER_COLUMNS = [
       { label: 'Local businesses', to: '/businesses' },
       { label: 'Shnoupons', to: '/shnoupons' },
       { label: 'Explore Shnoup', to: '/explore-shnoup' },
+      { label: 'Our Story', to: '/our-story' },
     ],
   },
   {
@@ -62,8 +63,8 @@ export function Footer() {
       <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 sm:py-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4 md:gap-8 lg:grid-cols-6">
           <div className="col-span-2 flex flex-col items-center text-center md:col-span-4 lg:col-span-2 lg:items-start lg:text-left">
-            <Link to="/" className="block w-fit rounded-md bg-white px-3 py-2">
-              <img src={bragsLogo} alt="Brags" className="h-5 w-auto" />
+            <Link to="/" className="block w-fit">
+              <img src={bragsLogoWhite} alt="Brags" className="h-6 w-auto" />
             </Link>
             <p className="mt-3 max-w-sm text-[12px] leading-relaxed text-white/70">
               Find anything. Anywhere. Discover products, services, experiences and businesses

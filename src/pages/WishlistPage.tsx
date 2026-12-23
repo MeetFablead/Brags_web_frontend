@@ -4,7 +4,8 @@ import { useAppDispatch, useAppSelector } from '@/store'
 import { addToBasket } from '@/store/basketSlice'
 import { removeSavedBusiness } from '@/store/savedBusinessesSlice'
 import { removeFromWishlist } from '@/store/wishlistSlice'
-import { useState } from 'react'
+import { Search } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   FaArrowUpRightFromSquare,
@@ -25,6 +26,34 @@ export function WishlistPage() {
   const businesses = useAppSelector((state) => state.savedBusinesses.items)
   const dispatch = useAppDispatch()
   const [confirmRemoval, setConfirmRemoval] = useState<ConfirmRemoval>(null)
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<'recent' | 'az' | 'za'>('recent')
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = q
+      ? items.filter(
+          (i) =>
+            i.title.toLowerCase().includes(q) || i.businessName.toLowerCase().includes(q),
+        )
+      : [...items]
+    if (sort === 'az') list.sort((a, b) => a.title.localeCompare(b.title))
+    if (sort === 'za') list.sort((a, b) => b.title.localeCompare(a.title))
+    return list
+  }, [items, query, sort])
+
+  const filteredBusinesses = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = q
+      ? businesses.filter(
+          (b) =>
+            b.name.toLowerCase().includes(q) || b.categoryLabel.toLowerCase().includes(q),
+        )
+      : [...businesses]
+    if (sort === 'az') list.sort((a, b) => a.name.localeCompare(b.name))
+    if (sort === 'za') list.sort((a, b) => b.name.localeCompare(a.name))
+    return list
+  }, [businesses, query, sort])
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
@@ -36,13 +65,43 @@ export function WishlistPage() {
         crumbs={[{ label: 'Wishlist' }]}
       />
 
+      {(items.length > 0 || businesses.length > 0) && (
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search saved items or businesses..."
+              aria-label="Search wishlist"
+              className="focus:border-accent-500 h-10 w-full rounded-full border border-slate-300 bg-white pr-4 pl-9 text-[13px] outline-none"
+            />
+          </div>
+
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as 'recent' | 'az' | 'za')}
+            aria-label="Sort wishlist"
+            className="h-10 rounded-full border border-slate-300 bg-white px-4 text-[13px] font-medium text-slate-700 outline-none"
+          >
+            <option value="recent">Most recent</option>
+            <option value="az">Name: A to Z</option>
+            <option value="za">Name: Z to A</option>
+          </select>
+        </div>
+      )}
+
       <h2 className="text-navy-800 mb-3 text-[15px] font-extrabold">Saved items</h2>
 
       {items.length === 0 ? (
         <EmptyWishlist />
       ) : (
         <ul className="space-y-3">
-          {items.map((listing) => (
+          {filteredItems.map((listing) => (
             <li
               key={listing.id}
               className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-3"
@@ -117,7 +176,7 @@ export function WishlistPage() {
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {businesses.map((business) => (
+          {filteredBusinesses.map((business) => (
             <li
               key={business.id}
               className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3"

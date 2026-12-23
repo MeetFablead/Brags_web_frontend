@@ -23,6 +23,7 @@ export const navLinks: { label: string; to: string }[] = [
   { label: 'Experiences', to: '/browse/experiences' },
   { label: 'Local Businesses', to: '/businesses' },
   { label: 'Shnoupons', to: '/shnoupons' },
+  { label: 'Our Story', to: '/our-story' },
   { label: 'Help', to: '/help' },
 ]
 
@@ -347,7 +348,7 @@ export const localBusinesses: BusinessSummary[] = [
 ]
 
 /** Geographic scopes offered by the search panel (brief §05). UK is default. */
-export const searchLocations = ['Near Me', 'By Radius', 'United Kingdom', 'Worldwide']
+export const searchLocations = ['Near Me', 'By Radius', 'UK-Wide', 'Worldwide']
 
 /** The three result cards from the supplied search-results design. */
 export const searchResults: Listing[] = [

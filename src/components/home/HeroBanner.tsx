@@ -1,8 +1,22 @@
 import { heroImages } from '@/data/homeContent'
-import { ArrowRight } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { useVoiceSearch } from '@/hooks/useVoiceSearch'
+import { ArrowRight, Mic, Sparkles } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 
 export function HeroBanner() {
+  const [wynQuery, setWynQuery] = useState('')
+  const navigate = useNavigate()
+
+  const submitWyn = (text: string) => {
+    const trimmed = text.trim()
+    if (trimmed) navigate(`/search?q=${encodeURIComponent(trimmed)}&mode=ai`)
+  }
+
+  const { listening, startVoiceSearch } = useVoiceSearch((transcript) => {
+    setWynQuery(transcript)
+    submitWyn(transcript)
+  })
   return (
     <section className="bg-navy-800 relative overflow-hidden rounded-xl">
       {/* Image strip */}
@@ -41,9 +55,43 @@ export function HeroBanner() {
           and local businesses.
         </p>
 
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            submitWyn(wynQuery)
+          }}
+          className="mt-4 hidden w-full max-w-md items-center rounded-full bg-white p-1 shadow-lg sm:flex"
+        >
+          <Sparkles className="text-accent-500 ml-3 h-4 w-4 shrink-0" aria-hidden="true" />
+          <input
+            type="search"
+            value={wynQuery}
+            onChange={(e) => setWynQuery(e.target.value)}
+            placeholder="Ask Wyn — AI search..."
+            aria-label="Ask Wyn AI Search"
+            className="min-w-0 flex-1 bg-transparent px-2.5 text-[13px] text-slate-800 outline-none placeholder:text-slate-400"
+          />
+          <button
+            type="button"
+            onClick={startVoiceSearch}
+            aria-label="Voice search with Ask Wyn"
+            className={`mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
+              listening ? 'bg-red-50 text-red-600' : 'text-slate-400 hover:bg-slate-100'
+            }`}
+          >
+            <Mic className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="submit"
+            className="bg-accent-500 hover:bg-accent-600 shrink-0 rounded-full px-4 py-1.5 text-[12px] font-bold text-white transition"
+          >
+            Ask Wyn
+          </button>
+        </form>
+
         <Link
           to="/browse/products"
-          className="text-navy-900 mt-4 inline-flex w-fit items-center gap-2 rounded-full bg-white px-5 py-2 text-[13px] font-bold transition hover:bg-slate-100 lg:mt-5 lg:px-6 lg:py-2.5 lg:text-sm"
+          className="text-navy-900 mt-4 inline-flex w-fit items-center gap-2 rounded-full bg-white px-5 py-2 text-[13px] font-bold transition hover:bg-slate-100 sm:hidden"
         >
           Explore Now
           <ArrowRight className="h-4 w-4" aria-hidden="true" />

@@ -2,7 +2,8 @@ import bragsLogo from '@/assets/brags-logo.png'
 import { LocationPickerSheet } from '@/components/modals/LocationPickerSheet'
 import { SearchPanel, type SearchMode } from '@/components/search/SearchPanel'
 import { useOnClickOutside } from '@/hooks/useOnClickOutside'
-import { ChevronDown, Heart, MapPin, Search, ShoppingBasket, User } from 'lucide-react'
+import { useVoiceSearch } from '@/hooks/useVoiceSearch'
+import { ChevronDown, Heart, MapPin, Mic, Search, ShoppingBasket, User } from 'lucide-react'
 import { useAppSelector } from '@/store'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -28,6 +29,12 @@ export function Header() {
     const trimmed = query.trim()
     if (trimmed) navigate(`/search?q=${encodeURIComponent(trimmed)}&mode=${mode}`)
   }
+
+  const { listening, startVoiceSearch } = useVoiceSearch((transcript) => {
+    setQuery(transcript)
+    setPanelOpen(false)
+    navigate(`/search?q=${encodeURIComponent(transcript)}&mode=${mode}`)
+  })
 
   return (
     <div className="bg-white">
@@ -64,12 +71,26 @@ export function Header() {
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => setPanelOpen(true)}
               onClick={() => setPanelOpen(true)}
-              placeholder="What are you looking for?"
+              placeholder={
+                mode === 'ai' ? 'Ask Wyn or search anything...' : 'What are you looking for?'
+              }
               aria-label="Search"
               aria-expanded={panelOpen}
               aria-haspopup="dialog"
               className="min-w-0 flex-1 bg-transparent px-2.5 text-[13px] text-slate-700 outline-none placeholder:text-slate-400"
             />
+            <button
+              type="button"
+              onClick={startVoiceSearch}
+              aria-label="Voice search"
+              className={`mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
+                listening
+                  ? 'bg-red-50 text-red-600'
+                  : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+              }`}
+            >
+              <Mic className="h-4 w-4" aria-hidden="true" />
+            </button>
             <button
               type="submit"
               aria-label="Submit search"

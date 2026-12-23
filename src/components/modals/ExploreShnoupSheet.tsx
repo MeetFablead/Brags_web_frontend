@@ -1,3 +1,4 @@
+import shnoupLogo from '@/assets/shnoup_logo.png'
 import { Modal } from '@/components/modals/Modal'
 import { openShnoup } from '@/lib/shnoup'
 import { ArrowRight } from 'lucide-react'
@@ -20,6 +21,7 @@ export function ExploreShnoupSheet({ open, onClose }: ExploreShnoupSheetProps) {
   return (
     <Modal open={open} onClose={onClose} title="Explore Shnoup" variant="sheet">
       <div className="bg-navy-800 rounded-xl px-5 py-5 text-white">
+        <img src={shnoupLogo} alt="Shnoup" className="mb-3 h-14 w-auto object-contain" />
         <p className="text-accent-400 text-[10px] font-bold tracking-wider uppercase">
           The other half of the ecosystem
         </p>

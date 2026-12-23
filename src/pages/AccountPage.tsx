@@ -1,3 +1,4 @@
+import swipeHandIcon from '@/assets/bottombarlogo.png'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ExploreShnoupSheet } from '@/components/modals/ExploreShnoupSheet'
 import { useAppDispatch, useAppSelector } from '@/store'
@@ -17,7 +18,7 @@ import {
   FaTrash,
   FaUserGear,
 } from 'react-icons/fa6'
-import { Loader2, Pointer } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 
 /** Screen 17 — Account & Settings. */
 export function AccountPage() {
@@ -43,7 +44,7 @@ export function AccountPage() {
     {
       to: '/purchased',
       icon: FaClockRotateLeft,
-      title: 'Purchased Items',
+      title: 'My Purchases',
       meta: `${purchasedCount} recorded`,
     },
     { to: '/notifications', icon: FaBell, title: 'Notifications', meta: 'Manage preferences' },
@@ -81,7 +82,7 @@ export function AccountPage() {
             ) : (
               <FaArrowRightFromBracket className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            {isSigningOut ? 'Signing out...' : 'Sign out'}
+            {isSigningOut ? 'Logging out...' : 'Log Out'}
           </button>
         ) : (
           <Link
@@ -118,7 +119,7 @@ export function AccountPage() {
           className="hover:border-accent-400 flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 text-left transition hover:shadow-md"
         >
           <span className="bg-tile text-accent-500 grid h-11 w-11 shrink-0 place-items-center rounded-lg">
-            <Pointer className="h-4 w-4" aria-hidden="true" />
+            <img src={swipeHandIcon} alt="" className="h-6 w-6 object-contain" aria-hidden="true" />
           </span>
           <div>
             <h3 className="text-[14px] font-bold text-slate-900">Explore Shnoup</h3>
