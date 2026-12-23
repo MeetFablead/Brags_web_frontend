@@ -2,12 +2,14 @@ import { getApiErrorMessage } from '@/api/client'
 import {
   createSupportCase,
   fetchChatbotMenu,
+  fetchChatbotTopic,
   getSupportCase,
   listCustomerFaqs,
   listSupportCases,
   sendChatbotMessage,
   type ChatbotMenuItem,
   type ChatbotReply,
+  type ChatbotTopic,
   type FaqItem,
   type SupportCase,
 } from '@/api/support'
@@ -175,6 +177,28 @@ export const loadChatbotMenu = createAsyncThunk<ChatbotMenuItem[], void, { rejec
   },
 )
 
+/** A menu chip: its title is echoed into the thread, its type is requested. */
+export interface ChatbotTopicArg {
+  type: string
+  title: string
+}
+
+export const openChatbotTopic = createAsyncThunk<
+  ChatbotTopic,
+  ChatbotTopicArg,
+  { rejectValue: string }
+>('support/openChatbotTopic', async ({ type }, { rejectWithValue }) => {
+  try {
+    const res = await fetchChatbotTopic(type)
+    if (res.status === false || !res.data) {
+      return rejectWithValue(res.message ?? 'Unable to load this topic.')
+    }
+    return res.data
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Unable to load this topic.'))
+  }
+})
+
 const supportSlice = createSlice({
   name: 'support',
   initialState,
@@ -265,6 +289,28 @@ const supportSlice = createSlice({
       .addCase(askAssistant.rejected, (state, action) => {
         state.chatStatus = 'failed'
         state.chatError = action.payload ?? 'The assistant is unavailable right now.'
+      })
+      .addCase(openChatbotTopic.pending, (state, action) => {
+        state.chatStatus = 'loading'
+        state.chatError = null
+        state.messages.push({
+          id: action.meta.requestId,
+          from: 'you',
+          text: action.meta.arg.title,
+        })
+      })
+      .addCase(openChatbotTopic.fulfilled, (state, action) => {
+        state.chatStatus = 'succeeded'
+        state.chatError = null
+        state.messages.push({
+          id: `${action.meta.requestId}-topic`,
+          from: 'bot',
+          text: action.payload.description,
+        })
+      })
+      .addCase(openChatbotTopic.rejected, (state, action) => {
+        state.chatStatus = 'failed'
+        state.chatError = action.payload ?? 'Unable to load this topic.'
       })
       .addCase(loadChatbotMenu.pending, (state) => {
         state.menuStatus = 'loading'
