@@ -4,8 +4,12 @@ import {
   loginCustomer,
   logoutCustomer,
   registerCustomer,
+  requestMagicLinkApi,
+  verifyMagicLinkApi,
   type ForgotPasswordPayload,
   type LoginCustomerPayload,
+  type MagicLinkRequestPayload,
+  type MagicLinkVerifyPayload,
   type RegisterCustomerPayload,
 } from '@/api/auth'
 import { apiClient, getApiErrorMessage } from '@/api/client'
@@ -27,6 +31,8 @@ interface AuthState {
   token: string | null
   /** The email a magic link or OTP was last sent to. */
   pendingEmail: string | null
+  debugToken: string | null
+  debugMagicLink: string | null
   status: 'idle' | 'loading' | 'succeeded' | 'failed'
   error: string | null
 }
@@ -35,6 +41,8 @@ const initialState: AuthState = {
   user: null,
   token: null,
   pendingEmail: null,
+  debugToken: null,
+  debugMagicLink: null,
   status: 'idle',
   error: null,
 }
@@ -115,6 +123,52 @@ export const logoutAccount = createAsyncThunk<void, void>('auth/logoutAccount', 
     await logoutCustomer()
   } catch {
     // Always clear local session even if the server token is already expired.
+  }
+})
+
+export const requestMagicLink = createAsyncThunk<
+  { email: string; debugToken: string | null; debugMagicLink: string | null },
+  MagicLinkRequestPayload,
+  { rejectValue: string }
+>('auth/requestMagicLink', async (payload, { rejectWithValue }) => {
+  try {
+    const res = (await requestMagicLinkApi(payload)) as {
+      success?: boolean
+      message?: string
+      data?: { debug_token?: string; debug_magic_link?: string }
+    }
+    if (res.success === false) {
+      return rejectWithValue(res.message ?? 'Unable to send magic link.')
+    }
+    return {
+      email: payload.email,
+      debugToken: res.data?.debug_token ?? null,
+      debugMagicLink: res.data?.debug_magic_link ?? null,
+    }
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Unable to send magic link.'))
+  }
+})
+
+export const verifyMagicLink = createAsyncThunk<
+  AuthResponse,
+  MagicLinkVerifyPayload,
+  { rejectValue: string }
+>('auth/verifyMagicLink', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await verifyMagicLinkApi(payload)
+    if (res.success === false) {
+      return rejectWithValue(res.message ?? 'Verification failed.')
+    }
+    const rawUser = res.user ?? res.data?.user
+    const token = res.token ?? res.access_token ?? res.data?.token ?? res.data?.access_token ?? ''
+    const user: AuthUser = {
+      name: rawUser?.full_name ?? rawUser?.name ?? payload.email?.split('@')[0] ?? 'User',
+      email: rawUser?.email ?? payload.email ?? '',
+    }
+    return { user, token }
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Verification failed.'))
   }
 })
 
@@ -249,6 +303,36 @@ const authSlice = createSlice({
         state.status = 'failed'
         state.error = action.payload ?? 'Unable to delete account.'
       })
+      .addCase(requestMagicLink.pending, (state) => {
+        state.status = 'loading'
+        state.error = null
+      })
+      .addCase(requestMagicLink.fulfilled, (state, action) => {
+        state.status = 'succeeded'
+        state.pendingEmail = action.payload.email
+        state.debugToken = action.payload.debugToken
+        state.debugMagicLink = action.payload.debugMagicLink
+      })
+      .addCase(requestMagicLink.rejected, (state, action) => {
+        state.status = 'failed'
+        state.error = action.payload ?? 'Unable to send magic link.'
+      })
+      .addCase(verifyMagicLink.pending, (state) => {
+        state.status = 'loading'
+        state.error = null
+      })
+      .addCase(verifyMagicLink.fulfilled, (state, action) => {
+        state.status = 'succeeded'
+        state.user = action.payload.user
+        state.token = action.payload.token
+        state.pendingEmail = null
+        state.debugToken = null
+        state.debugMagicLink = null
+      })
+      .addCase(verifyMagicLink.rejected, (state, action) => {
+        state.status = 'failed'
+        state.error = action.payload ?? 'Verification failed.'
+      })
   },
 })
 
@@ -258,6 +342,8 @@ export const selectAuthUser = (state: RootState) => state.auth.user
 export const selectAuthToken = (state: RootState) => state.auth.token
 export const selectIsAuthenticated = (state: RootState) => state.auth.user !== null
 export const selectPendingEmail = (state: RootState) => state.auth.pendingEmail
+export const selectDebugToken = (state: RootState) => state.auth.debugToken
+export const selectDebugMagicLink = (state: RootState) => state.auth.debugMagicLink
 export const selectAuthStatus = (state: RootState) => state.auth.status
 export const selectAuthError = (state: RootState) => state.auth.error
 

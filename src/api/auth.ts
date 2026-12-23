@@ -68,6 +68,35 @@ export async function logoutCustomer() {
   return data
 }
 
+export interface MagicLinkRequestPayload {
+  email: string
+  full_name?: string
+  phone?: string
+  account_type?: 'shopper'
+}
+
+export interface MagicLinkVerifyPayload {
+  token?: string
+  email?: string
+  otp?: string
+}
+
+export async function requestMagicLinkApi(payload: MagicLinkRequestPayload) {
+  const { data } = await apiClient.post<RegisterCustomerResponse>(
+    'customer/magic-link/request',
+    payload,
+  )
+  return data
+}
+
+export async function verifyMagicLinkApi(payload: MagicLinkVerifyPayload) {
+  const { data } = await apiClient.post<RegisterCustomerResponse>(
+    'customer/magic-link/verify',
+    payload,
+  )
+  return data
+}
+
 export async function deleteCustomerAccount() {
   const { data } = await apiClient.delete<RegisterCustomerResponse>('customer/delete-account')
   return data

@@ -1,6 +1,14 @@
 import { AuthShell } from '@/components/auth/AuthShell'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { signIn } from '@/store/authSlice'
+import {
+  selectAuthError,
+  selectAuthStatus,
+  selectDebugMagicLink,
+  selectDebugToken,
+  signIn,
+  verifyMagicLink,
+} from '@/store/authSlice'
+import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import {
@@ -15,6 +23,11 @@ export function MagicLinkSentPage() {
   const email = useAppSelector((state) => state.auth.pendingEmail)
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
+  const debugToken = useAppSelector(selectDebugToken)
+  const debugMagicLink = useAppSelector(selectDebugMagicLink)
+  const authStatus = useAppSelector(selectAuthStatus)
+  const authError = useAppSelector(selectAuthError)
+  const isLoading = authStatus === 'loading'
   const [resent, setResent] = useState(false)
 
   if (!email) return <Navigate to="/signin" replace />
@@ -42,17 +55,47 @@ export function MagicLinkSentPage() {
         </p>
       </div>
 
+      {authError && (
+        <p
+          role="alert"
+          className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+        >
+          {authError}
+        </p>
+      )}
+
       <button
         type="button"
-        onClick={() => {
+        disabled={isLoading}
+        onClick={async () => {
+          if (debugToken) {
+            const result = await dispatch(verifyMagicLink({ token: debugToken, email }))
+            if (verifyMagicLink.fulfilled.match(result)) navigate('/account')
+            return
+          }
           dispatch(signIn({ name: email.split('@')[0], email }))
           navigate('/account')
         }}
-        className="bg-navy-800 hover:bg-navy-900 mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold text-white transition"
+        className="bg-navy-800 hover:bg-navy-900 mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold text-white transition disabled:opacity-60"
       >
-        <FaBolt className="h-3.5 w-3.5" aria-hidden="true" />
-        Simulate Opening Magic Link
+        {isLoading ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <FaBolt className="h-3.5 w-3.5" aria-hidden="true" />
+        )}
+        {isLoading ? 'Verifying...' : 'Simulate Opening Magic Link'}
       </button>
+
+      {debugMagicLink && (
+        <a
+          href={debugMagicLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-accent-600 mt-2 block text-center text-[11px] font-medium hover:underline"
+        >
+          Open debug magic link
+        </a>
+      )}
 
       <Link
         to="/verify"

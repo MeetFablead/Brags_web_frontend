@@ -5,12 +5,13 @@ import { useAppDispatch, useAppSelector } from '@/store'
 import {
   clearAuthError,
   loginWithPassword,
+  requestMagicLink,
   selectAuthError,
   selectAuthStatus,
-  startVerification,
+  verifyMagicLink,
 } from '@/store/authSlice'
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, type Location } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams, type Location } from 'react-router-dom'
 import { FaEnvelope, FaLock, FaWandMagicSparkles } from 'react-icons/fa6'
 
 type Method = 'magic-link' | 'password'
@@ -26,6 +27,8 @@ export function LoginPage() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const urlToken = searchParams.get('token')
   const from = (location.state as { from?: Location } | null)?.from
   const authStatus = useAppSelector(selectAuthStatus)
   const authError = useAppSelector(selectAuthError)
@@ -35,13 +38,26 @@ export function LoginPage() {
     dispatch(clearAuthError())
   }, [dispatch])
 
+  useEffect(() => {
+    if (!urlToken) return
+    void dispatch(verifyMagicLink({ token: urlToken })).then((result) => {
+      if (verifyMagicLink.fulfilled.match(result)) {
+        navigate(from ? `${from.pathname}${from.search}${from.hash}` : '/account', {
+          replace: true,
+        })
+      }
+    })
+  }, [urlToken, dispatch, navigate, from])
+
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!email.trim() || isLoading) return
 
     if (method === 'magic-link') {
-      dispatch(startVerification(email.trim()))
-      navigate('/magic-link', { state: { from } })
+      const result = await dispatch(requestMagicLink({ email: email.trim() }))
+      if (requestMagicLink.fulfilled.match(result)) {
+        navigate('/magic-link', { state: { from } })
+      }
       return
     }
 
