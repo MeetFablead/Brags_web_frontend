@@ -1,3 +1,4 @@
+import { useOnClickOutside } from '@/hooks/useOnClickOutside'
 import { cn } from '@/lib/cn'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
@@ -14,7 +15,7 @@ import {
   selectChatQuickReplies,
   selectChatStatus,
 } from '@/store/supportSlice'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { FaCommentDots, FaPaperPlane, FaXmark } from 'react-icons/fa6'
 
 /** Renders the assistant's **bold** markdown and keeps its line breaks. */
@@ -37,6 +38,9 @@ export function SupportChatbot() {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const closeChat = useCallback(() => setOpen(false), [])
+  useOnClickOutside(containerRef, open, closeChat)
 
   const dispatch = useAppDispatch()
   const messages = useAppSelector(selectChatMessages)
@@ -78,7 +82,7 @@ export function SupportChatbot() {
   }
 
   return (
-    <>
+    <div ref={containerRef}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -214,6 +218,6 @@ export function SupportChatbot() {
           </div>
         </section>
       )}
-    </>
+    </div>
   )
 }

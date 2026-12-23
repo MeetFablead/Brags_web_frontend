@@ -6,7 +6,6 @@ import {
   SocialSignIn,
 } from '@/components/auth/AuthShell'
 import { FormField } from '@/components/auth/FormField'
-import { passwordIsValid } from '@/lib/password'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
   clearAuthError,
@@ -43,7 +42,7 @@ export function RegisterPage() {
   const ready =
     name.trim().length > 0 &&
     email.trim().length > 0 &&
-    passwordIsValid(password) &&
+    password.length > 0 &&
     password === confirm
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -128,11 +127,10 @@ export function RegisterPage() {
           label="Create password"
           icon={FaLock}
           type="password"
-          placeholder="Minimum 8 characters"
+          placeholder="Create a password"
           value={password}
           onChange={setPassword}
           required
-          minLength={8}
           autoComplete="new-password"
         />
 

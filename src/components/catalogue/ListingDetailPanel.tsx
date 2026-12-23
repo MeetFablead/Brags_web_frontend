@@ -223,7 +223,9 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => dispatch(addToBasket({ listing: asListing(listing), quantity: 1 }))}
+              onClick={guarded('add items to your Basket', () =>
+                dispatch(addToBasket({ listing: asListing(listing), quantity: 1 })),
+              )}
               className="bg-basket hover:bg-basket-hover h-11 rounded-full px-6 text-[14px] font-bold text-slate-900 transition"
             >
               {inBasket ? 'Added to Basket' : 'Add to Basket'}

@@ -1,9 +1,11 @@
+import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { VideoPreviewModal } from '@/components/modals/VideoPreviewModal'
 import { cn } from '@/lib/cn'
 import { useAppDispatch, useAppSelector } from '@/store'
+import { selectIsAuthenticated } from '@/store/authSlice'
 import { addToBasket } from '@/store/basketSlice'
 import { toggleWishlist } from '@/store/wishlistSlice'
-import type { CallToAction, Listing } from '@/types/catalogue'
+import type { CallToAction, GuestGate, Listing } from '@/types/catalogue'
 import { ExternalLink, Heart, Play } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -39,11 +41,13 @@ interface ListingCardProps {
 export function ListingCard({ listing, className }: ListingCardProps) {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
+  const signedIn = useAppSelector(selectIsAuthenticated)
   const saved = useAppSelector((state) => state.wishlist.items.some((i) => i.id === listing.id))
   const inBasket = useAppSelector((state) =>
     state.basket.items.some((i) => i.listing.id === listing.id),
   )
   const [videoOpen, setVideoOpen] = useState(false)
+  const [gate, setGate] = useState<GuestGate | null>(null)
 
   const isWebCard = listing.source === 'web-card'
   const listingUrl = !isWebCard ? `/listing/${listing.id}` : null
@@ -127,7 +131,8 @@ export function ListingCard({ listing, className }: ListingCardProps) {
             type="button"
             onClick={(e) => {
               e.stopPropagation()
-              dispatch(toggleWishlist(listing))
+              if (signedIn) dispatch(toggleWishlist(listing))
+              else setGate('save items to your Wishlist')
             }}
             aria-pressed={saved}
             aria-label={
@@ -163,7 +168,10 @@ export function ListingCard({ listing, className }: ListingCardProps) {
             e.stopPropagation()
             // Only "Add to Basket" collects the item; the other calls to action
             // hand the consumer over to the business's own site (brief §06).
-            if (listing.cta === 'shop') dispatch(addToBasket({ listing }))
+            if (listing.cta === 'shop') {
+              if (signedIn) dispatch(addToBasket({ listing }))
+              else setGate('add items to your Basket')
+            }
           }}
           className={cn(
             'mt-2.5 w-full rounded-full px-3 py-1.5 text-[11px] font-semibold text-slate-900 transition',
@@ -183,6 +191,12 @@ export function ListingCard({ listing, className }: ListingCardProps) {
         videoUrl={listing.videoUrl}
         businessName={listing.businessName}
         listingUrl={listingUrl}
+      />
+
+      <GuestLoginPrompt
+        open={gate !== null}
+        onClose={() => setGate(null)}
+        reason={gate ?? 'save items to your Wishlist'}
       />
     </>
   )

@@ -1,6 +1,9 @@
 import { SectionHeading } from '@/components/home/SectionHeading'
+import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { latestShnoupons } from '@/data/homeContent'
 import { cn } from '@/lib/cn'
+import { useAppSelector } from '@/store'
+import { selectIsAuthenticated } from '@/store/authSlice'
 import { Heart } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -29,10 +32,13 @@ export function LatestShnoupons() {
 function ShnouponCard({ shnoupon }: { shnoupon: (typeof latestShnoupons)[number] }) {
   // Local-only until the API layer lands.
   const [saved, setSaved] = useState(false)
+  const [gateOpen, setGateOpen] = useState(false)
+  const signedIn = useAppSelector(selectIsAuthenticated)
   const navigate = useNavigate()
 
   return (
-    <article
+    <>
+      <article
       onClick={() => navigate('/shnoupons')}
       className="cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition hover:shadow-md"
     >
@@ -66,7 +72,8 @@ function ShnouponCard({ shnoupon }: { shnoupon: (typeof latestShnoupons)[number]
           type="button"
           onClick={(e) => {
             e.stopPropagation()
-            setSaved((v) => !v)
+            if (signedIn) setSaved((v) => !v)
+            else setGateOpen(true)
           }}
           aria-pressed={saved}
           aria-label={
@@ -78,5 +85,12 @@ function ShnouponCard({ shnoupon }: { shnoupon: (typeof latestShnoupons)[number]
         </button>
       </div>
     </article>
+
+      <GuestLoginPrompt
+        open={gateOpen}
+        onClose={() => setGateOpen(false)}
+        reason="save items to your Wishlist"
+      />
+    </>
   )
 }

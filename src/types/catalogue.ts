@@ -88,6 +88,7 @@ export interface BusinessSummary {
 /** Why a guest is being asked to sign in, so the prompt can be specific. */
 export type GuestGate =
   | 'reveal a Shnoupon code'
+  | 'add items to your Basket'
   | 'save items to your Wishlist'
   | 'use your Basket'
   | 'record a purchase'
