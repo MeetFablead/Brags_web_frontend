@@ -50,6 +50,28 @@ export async function fetchChatbotMenu() {
   return data
 }
 
+/** The canned answer behind one menu topic. */
+export interface ChatbotTopic {
+  topic: string
+  description: string
+}
+
+export interface ChatbotTopicResponse {
+  /** Like the menu endpoint, this one reports success as a boolean. */
+  status?: boolean
+  message?: string
+  /** Echoes the requested topic key, e.g. "how_to_use". */
+  type?: string
+  data?: ChatbotTopic
+}
+
+export async function fetchChatbotTopic(type: string) {
+  const { data } = await apiClient.get<ChatbotTopicResponse>(
+    `customer/chatbot/${encodeURIComponent(type)}`,
+  )
+  return data
+}
+
 export interface SupportCase {
   id: string
   case_number?: string

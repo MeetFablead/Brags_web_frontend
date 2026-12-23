@@ -6,6 +6,7 @@ import {
   askAssistant,
   clearChatError,
   loadChatbotMenu,
+  openChatbotTopic,
   selectChatBotName,
   selectChatError,
   selectChatMenu,
@@ -55,13 +56,14 @@ export function SupportChatbot() {
 
   // The assistant's own suggestions win once it has replied; before that the
   // chips come from the menu endpoint, and only then from the built-in list.
-  const chips = quickReplies.length
-    ? quickReplies
+  // A chip with a `type` is a menu topic and is fetched by key, not asked.
+  const chips: { label: string; type?: string }[] = quickReplies.length
+    ? quickReplies.map((label) => ({ label }))
     : menu.length
-      ? menu.map((item) => item.title)
+      ? menu.map((item) => ({ label: item.title, type: item.type }))
       : menuStatus === 'loading'
         ? []
-        : DEFAULT_QUICK_REPLIES
+        : DEFAULT_QUICK_REPLIES.map((label) => ({ label }))
 
   useEffect(() => {
     if (open && menuStatus === 'idle') {
@@ -79,6 +81,15 @@ export function SupportChatbot() {
 
     void dispatch(askAssistant(question))
     setDraft('')
+  }
+
+  const openChip = (chip: { label: string; type?: string }) => {
+    if (isSending) return
+    if (chip.type) {
+      void dispatch(openChatbotTopic({ type: chip.type, title: chip.label }))
+      return
+    }
+    send(chip.label)
   }
 
   return (
@@ -174,15 +185,15 @@ export function SupportChatbot() {
                     <span className="block h-[26px] w-28 animate-pulse rounded-full bg-slate-100" />
                   </li>
                 ))
-                : chips.map((reply) => (
-                  <li key={reply}>
+                : chips.map((chip) => (
+                  <li key={chip.type ?? chip.label}>
                     <button
                       type="button"
-                      onClick={() => send(reply)}
+                      onClick={() => openChip(chip)}
                       disabled={isSending}
                       className="bg-tile text-navy-800 hover:bg-tile-hover rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition disabled:opacity-50"
                     >
-                      {reply}
+                      {chip.label}
                     </button>
                   </li>
                 ))}
