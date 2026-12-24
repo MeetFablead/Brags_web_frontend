@@ -8,13 +8,17 @@ import { emptyFilters, type SearchFilters } from '@/lib/searchFilters'
 import { videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
+  runAiSearch,
   searchVideoResults,
+  selectAiError,
+  selectAiRegistered,
+  selectAiStatus,
+  selectAiSuggestions,
+  selectAiTotal,
+  selectAiWebCards,
   selectVideoSearchBrands,
-  selectVideoSearchError,
-  selectVideoSearchResults,
-  selectVideoSearchStatus,
 } from '@/store/catalogueSlice'
-import type { Listing } from '@/types/catalogue'
+import type { AiSearchPayload } from '@/api/catalogue'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -50,12 +54,55 @@ export function SearchResultsPage() {
   }
 
   const dispatch = useAppDispatch()
-  const results = useAppSelector(selectVideoSearchResults)
+  const registered = useAppSelector(selectAiRegistered)
+  const webCards = useAppSelector(selectAiWebCards)
+  const suggestions = useAppSelector(selectAiSuggestions)
+  const serverTotal = useAppSelector(selectAiTotal)
   const brands = useAppSelector(selectVideoSearchBrands)
-  const searchStatus = useAppSelector(selectVideoSearchStatus)
-  const searchError = useAppSelector(selectVideoSearchError)
+  const searchStatus = useAppSelector(selectAiStatus)
+  const searchError = useAppSelector(selectAiError)
 
-  // The query lives in the URL, so a new search is simply a new location.
+  /**
+   * The search request.
+   *
+   * Filters go to the server rather than being applied to the response: the
+   * API owns paging and totals, so filtering locally would contradict them.
+   * Price bounds are omitted when blank — `0` is a real bound, not "unset".
+   */
+  const payload = useMemo<AiSearchPayload>(() => {
+    const min = filters.minPrice.trim()
+    const max = filters.maxPrice.trim()
+    return {
+      query,
+      mode,
+      ...(location && location !== 'United Kingdom' ? { location } : {}),
+      filters: {
+        ...(filters.category !== emptyFilters.category ? { category: filters.category } : {}),
+        ...(min !== '' && Number.isFinite(Number(min)) ? { min_price: Number(min) } : {}),
+        ...(max !== '' && Number.isFinite(Number(max)) ? { max_price: Number(max) } : {}),
+        shnoupons_only: filters.shnouponsOnly,
+      },
+      page: 1,
+      per_page: 24,
+      sort: 'relevance',
+    }
+  }, [query, mode, location, filters])
+
+  // The server rejects a request with no query, location or filters at all.
+  useEffect(() => {
+    if (!query) return
+    const promise = dispatch(runAiSearch(payload))
+    return () => promise.abort()
+  }, [dispatch, query, payload])
+
+  /**
+   * Matching businesses, for the row above the results.
+   *
+   * `search/ai` returns no `brands`, so this still has to come from the older
+   * `customer/videos/search`. Deliberately keyed on the query and location
+   * only — brands do not change when a price filter does, so re-fetching them
+   * on every filter edit would be a wasted request.
+   */
   useEffect(() => {
     if (!query) return
     const promise = dispatch(
@@ -69,26 +116,19 @@ export function SearchResultsPage() {
 
   // Registered business content and AI-discovered web cards are kept apart so
   // the two stay visually distinguishable (brief §05).
-  const { businessResults, externalResults } = useMemo(() => {
-    const listings = results.map((item) => ({
-      listing: videoToListing(item),
-      isWebCard: item.is_web_card,
-    }))
-
-    return {
-      businessResults: applyFilters(
-        listings.filter((r) => !r.isWebCard).map((r) => r.listing),
-        filters,
-      ),
-      // The brief caps external recommendations at three, and Classic Search
-      // covers registered content only.
-      externalResults:
-        mode === 'ai' ? listings.filter((r) => r.isWebCard).map((r) => r.listing).slice(0, 3) : [],
-    }
-  }, [results, filters, mode])
+  const businessResults = useMemo(
+    () => registered.map(videoToListing),
+    [registered],
+  )
+  const externalResults = useMemo(
+    // The brief caps external recommendations at three, and Classic Search
+    // covers registered content only.
+    () => (mode === 'ai' ? webCards.slice(0, 3).map(videoToListing) : []),
+    [webCards, mode],
+  )
 
   const isSearching = searchStatus === 'loading'
-  const total = businessResults.length + externalResults.length
+  const total = serverTotal || businessResults.length + externalResults.length
   const activeFilters = describeFilters(filters)
 
   return (
@@ -112,7 +152,7 @@ export function SearchResultsPage() {
               {' '}
               <button
                 type="button"
-                onClick={() => void dispatch(searchVideoResults({ q: query }))}
+                onClick={() => void dispatch(runAiSearch(payload))}
                 className="font-semibold underline underline-offset-2"
               >
                 Try again
@@ -201,7 +241,11 @@ export function SearchResultsPage() {
           ))}
         </div>
       ) : total === 0 && brands.length === 0 ? (
-        <EmptyState query={query} onClearFilters={() => setFilters(emptyFilters)} />
+        <EmptyState
+          query={query}
+          onClearFilters={() => setFilters(emptyFilters)}
+          suggestions={suggestions}
+        />
       ) : (
         <>
           {brands.length > 0 && (
@@ -291,17 +335,12 @@ export function SearchResultsPage() {
   )
 }
 
-function applyFilters(listings: Listing[], filters: SearchFilters) {
-  const min = filters.minPrice ? Number(filters.minPrice) : undefined
-  const max = filters.maxPrice ? Number(filters.maxPrice) : undefined
-
-  return listings.filter((listing) => {
-    if (filters.shnouponsOnly && !listing.offer) return false
-    if (min !== undefined && (listing.price ?? 0) < min) return false
-    if (max !== undefined && (listing.price ?? Infinity) > max) return false
-    return true
-  })
-}
+/*
+ * The old client-side `applyFilters` is gone: `search/ai` applies price,
+ * category and shnoupons-only server-side and reports the matching `total`.
+ * Filtering the response again would contradict that total, and would have
+ * dropped every result whose price is the unparsed string "£0.00".
+ */
 
 /** Turns the filter state into clearable chips. */
 function describeFilters(filters: SearchFilters) {
@@ -366,7 +405,18 @@ function Chip({
   )
 }
 
-function EmptyState({ query, onClearFilters }: { query: string; onClearFilters: () => void }) {
+function EmptyState({
+  query,
+  onClearFilters,
+  suggestions,
+}: {
+  query: string
+  onClearFilters: () => void
+  /** Served by `search/ai`; falls back to the static list. */
+  suggestions: string[]
+}) {
+  const chips = suggestions.length > 0 ? suggestions : suggestedSearches
+
   return (
     <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
       <span className="bg-tile text-accent-500 mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full">
@@ -393,7 +443,7 @@ function EmptyState({ query, onClearFilters }: { query: string; onClearFilters: 
           Try one of these
         </p>
         <ul className="mt-3 flex flex-wrap justify-center gap-2">
-          {suggestedSearches.map((suggestion) => (
+          {chips.map((suggestion) => (
             <li key={suggestion}>
               <Link
                 to={`/search?q=${encodeURIComponent(suggestion)}`}

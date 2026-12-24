@@ -1,10 +1,15 @@
 import {
+  aiSearch,
   fetchCategoryById,
+  fetchSearchSuggestions,
   fetchCategoryTree,
   fetchVideoById,
   fetchVideoFeed,
   searchCategories,
   searchVideos,
+  type AiAppliedFilters,
+  type AiSearchPayload,
+  type SearchSuggestionsData,
   type SearchBrand,
   type VideoSearchParams,
   type ApiCategory,
@@ -54,6 +59,24 @@ interface CatalogueState {
   videoSearchQuery: string
   videoSearchStatus: RequestStatus
   videoSearchError: string | null
+
+  /** Ask Wyn search (`search/ai`). */
+  aiRegistered: VideoItem[]
+  aiWebCards: VideoItem[]
+  aiSuggestions: string[]
+  aiAppliedFilters: AiAppliedFilters | null
+  aiTotal: number
+  aiPage: number
+  aiPages: number
+  aiStatus: RequestStatus
+  aiError: string | null
+
+  /** Header type-ahead (`search/suggestions`). */
+  suggestTerms: string[]
+  suggestCategories: SearchSuggestionsData['categories']
+  suggestBusinesses: SearchSuggestionsData['businesses']
+  suggestStatus: RequestStatus
+  suggestError: string | null
 }
 
 const initialState: CatalogueState = {
@@ -83,6 +106,22 @@ const initialState: CatalogueState = {
   videoSearchQuery: '',
   videoSearchStatus: 'idle',
   videoSearchError: null,
+
+  aiRegistered: [],
+  aiWebCards: [],
+  aiSuggestions: [],
+  aiAppliedFilters: null,
+  aiTotal: 0,
+  aiPage: 1,
+  aiPages: 0,
+  aiStatus: 'idle',
+  aiError: null,
+
+  suggestTerms: [],
+  suggestCategories: [],
+  suggestBusinesses: [],
+  suggestStatus: 'idle',
+  suggestError: null,
 }
 
 /** Depth-first lookup through the cached tree, used to turn a slug into an id. */
@@ -243,6 +282,74 @@ export const searchVideoResults = createAsyncThunk<
   }
 })
 
+export interface AiSearchResult {
+  query: string
+  registered: VideoItem[]
+  webCards: VideoItem[]
+  suggestions: string[]
+  appliedFilters: AiAppliedFilters | null
+  total: number
+  page: number
+  pages: number
+}
+
+/**
+ * Ask Wyn search.
+ *
+ * The response envelope is flat — results are top level, not under `data` —
+ * so there is no `data` to guard; an error is signalled by `status` instead.
+ */
+export const runAiSearch = createAsyncThunk<
+  AiSearchResult,
+  AiSearchPayload,
+  { rejectValue: string }
+>('catalogue/aiSearch', async (payload, { rejectWithValue, signal }) => {
+  try {
+    const res = await aiSearch(payload, signal)
+    if (res.status === 'error') {
+      return rejectWithValue(res.message ?? 'Unable to search right now.')
+    }
+    return {
+      query: res.query ?? payload.query,
+      registered: res.registered_results ?? [],
+      webCards: res.external_web_cards ?? [],
+      suggestions: res.suggested_searches ?? [],
+      appliedFilters: res.applied_filters ?? null,
+      total: res.total ?? 0,
+      page: res.page ?? payload.page ?? 1,
+      pages: res.pages ?? 0,
+    }
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Unable to search right now.'))
+  }
+})
+
+export interface SuggestionsArg {
+  query: string
+  limit?: number
+}
+
+/** Header type-ahead. Debounced and aborted by the caller. */
+export const fetchSuggestions = createAsyncThunk<
+  SearchSuggestionsData,
+  SuggestionsArg,
+  { rejectValue: string }
+>('catalogue/fetchSuggestions', async ({ query, limit }, { rejectWithValue, signal }) => {
+  try {
+    const res = await fetchSearchSuggestions(query, limit, signal)
+    if (res.status === 'error') {
+      return rejectWithValue(res.message ?? 'Could not load suggestions.')
+    }
+    return {
+      terms: res.data?.terms ?? [],
+      categories: res.data?.categories ?? [],
+      businesses: res.data?.businesses ?? [],
+    }
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Could not load suggestions.'))
+  }
+})
+
 const catalogueSlice = createSlice({
   name: 'catalogue',
   initialState,
@@ -251,6 +358,13 @@ const catalogueSlice = createSlice({
       state.searchResults = []
       state.searchStatus = 'idle'
       state.searchError = null
+    },
+    clearSuggestions(state) {
+      state.suggestTerms = []
+      state.suggestCategories = []
+      state.suggestBusinesses = []
+      state.suggestStatus = 'idle'
+      state.suggestError = null
     },
   },
   extraReducers: (builder) => {
@@ -364,10 +478,56 @@ const catalogueSlice = createSlice({
         state.videoSearchResults = []
         state.videoSearchBrands = []
       })
+
+      .addCase(fetchSuggestions.pending, (state) => {
+        state.suggestStatus = 'loading'
+        state.suggestError = null
+      })
+      .addCase(fetchSuggestions.fulfilled, (state, action) => {
+        state.suggestStatus = 'succeeded'
+        state.suggestError = null
+        state.suggestTerms = action.payload.terms
+        state.suggestCategories = action.payload.categories
+        state.suggestBusinesses = action.payload.businesses
+      })
+      .addCase(fetchSuggestions.rejected, (state, action) => {
+        // An aborted look-ahead is the normal case while typing, not a failure.
+        if (action.meta.aborted) return
+        state.suggestStatus = 'failed'
+        state.suggestError = action.payload ?? 'Could not load suggestions.'
+        state.suggestTerms = []
+        state.suggestCategories = []
+        state.suggestBusinesses = []
+      })
+
+      .addCase(runAiSearch.pending, (state) => {
+        state.aiStatus = 'loading'
+        state.aiError = null
+      })
+      .addCase(runAiSearch.fulfilled, (state, action) => {
+        state.aiStatus = 'succeeded'
+        state.aiError = null
+        state.videoSearchQuery = action.payload.query
+        state.aiRegistered = action.payload.registered
+        state.aiWebCards = action.payload.webCards
+        state.aiSuggestions = action.payload.suggestions
+        state.aiAppliedFilters = action.payload.appliedFilters
+        state.aiTotal = action.payload.total
+        state.aiPage = action.payload.page
+        state.aiPages = action.payload.pages
+      })
+      .addCase(runAiSearch.rejected, (state, action) => {
+        if (action.meta.aborted) return
+        state.aiStatus = 'failed'
+        state.aiError = action.payload ?? 'Unable to search right now.'
+        state.aiRegistered = []
+        state.aiWebCards = []
+        // Suggestions survive a failure: they are the only way forward.
+      })
   },
 })
 
-export const { clearCategorySuggestions } = catalogueSlice.actions
+export const { clearCategorySuggestions, clearSuggestions } = catalogueSlice.actions
 
 export const selectCategories = (state: RootState) => state.catalogue.categories
 export const selectCategoriesStatus = (state: RootState) => state.catalogue.status
@@ -394,5 +554,20 @@ export const selectVideoSearchBrands = (state: RootState) => state.catalogue.vid
 export const selectVideoSearchQuery = (state: RootState) => state.catalogue.videoSearchQuery
 export const selectVideoSearchStatus = (state: RootState) => state.catalogue.videoSearchStatus
 export const selectVideoSearchError = (state: RootState) => state.catalogue.videoSearchError
+
+export const selectSuggestTerms = (state: RootState) => state.catalogue.suggestTerms
+export const selectSuggestCategories = (state: RootState) => state.catalogue.suggestCategories
+export const selectSuggestBusinesses = (state: RootState) => state.catalogue.suggestBusinesses
+export const selectSuggestStatus = (state: RootState) => state.catalogue.suggestStatus
+export const selectSuggestError = (state: RootState) => state.catalogue.suggestError
+
+export const selectAiRegistered = (state: RootState) => state.catalogue.aiRegistered
+export const selectAiWebCards = (state: RootState) => state.catalogue.aiWebCards
+export const selectAiSuggestions = (state: RootState) => state.catalogue.aiSuggestions
+export const selectAiAppliedFilters = (state: RootState) => state.catalogue.aiAppliedFilters
+export const selectAiTotal = (state: RootState) => state.catalogue.aiTotal
+export const selectAiPages = (state: RootState) => state.catalogue.aiPages
+export const selectAiStatus = (state: RootState) => state.catalogue.aiStatus
+export const selectAiError = (state: RootState) => state.catalogue.aiError
 
 export default catalogueSlice.reducer

@@ -2,11 +2,13 @@ import { AskWynListingWidget } from '@/components/catalogue/AskWynListingWidget'
 import { ListingGallery } from '@/components/catalogue/ListingGallery'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { ReportContentSheet } from '@/components/modals/ReportContentSheet'
+import { useAddToBasket } from '@/hooks/useAddToBasket'
+import { useToggleWishlist } from '@/hooks/useToggleWishlist'
 import { cn } from '@/lib/cn'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { addToBasket } from '@/store/basketSlice'
+import { selectBasketError } from '@/store/basketSlice'
 import { markPurchased } from '@/store/purchasedSlice'
-import { toggleWishlist } from '@/store/wishlistSlice'
+import { selectWishlistError } from '@/store/wishlistSlice'
 import type { CallToAction, GuestGate, Listing, ListingDetail } from '@/types/catalogue'
 import { Heart } from 'lucide-react'
 import { useState } from 'react'
@@ -78,6 +80,13 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
   const [reportOpen, setReportOpen] = useState(false)
   const [gate, setGate] = useState<GuestGate | null>(null)
 
+  const { add, addingId } = useAddToBasket()
+  const { toggle, savingId } = useToggleWishlist()
+  const basketError = useAppSelector(selectBasketError)
+  const adding = addingId === listing.id
+  const saving = savingId === listing.id
+  const wishlistError = useAppSelector(selectWishlistError)
+
   const cta = CTA_COPY[listing.cta]
   const CtaIcon = cta.icon
 
@@ -144,13 +153,21 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
             <button
               type="button"
               onClick={guarded('save items to your Wishlist', () =>
-                dispatch(toggleWishlist(asListing(listing))),
+                toggle(asListing(listing)),
               )}
               aria-pressed={saved}
+              aria-busy={saving}
+              disabled={saving}
               aria-label={saved ? 'Remove from Wishlist' : 'Save to Wishlist'}
-              className="hover:text-navy-800 shrink-0 rounded-full p-1 text-slate-400 transition"
+              className="hover:text-navy-800 shrink-0 rounded-full p-1 text-slate-400 transition disabled:opacity-50"
             >
-              <Heart className={cn('h-6 w-6', saved && 'fill-navy-800 text-navy-800')} />
+              <Heart
+                className={cn(
+                  'h-6 w-6',
+                  saved && 'fill-navy-800 text-navy-800',
+                  saving && 'animate-pulse',
+                )}
+              />
             </button>
           </div>
 
@@ -219,27 +236,40 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
 
           <AskWynListingWidget listing={listing} />
 
+          {(basketError ?? wishlistError) && (
+            <p
+              role="alert"
+              className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+            >
+              {basketError ?? wishlistError}
+            </p>
+          )}
+
           {/* Primary actions: Add to Basket + Add to Wishlist */}
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
               type="button"
-              onClick={guarded('add items to your Basket', () =>
-                dispatch(addToBasket({ listing: asListing(listing), quantity: 1 })),
-              )}
-              className="bg-basket hover:bg-basket-hover h-11 rounded-full px-6 text-[14px] font-bold text-slate-900 transition"
+              disabled={adding}
+              aria-busy={adding}
+              onClick={guarded('add items to your Basket', () => {
+                void add(asListing(listing), 1)
+              })}
+              className="bg-basket hover:bg-basket-hover h-11 rounded-full px-6 text-[14px] font-bold text-slate-900 transition disabled:cursor-default disabled:opacity-70"
             >
-              {inBasket ? 'Added to Basket' : 'Add to Basket'}
+              {adding ? 'Adding...' : inBasket ? 'Added to Basket' : 'Add to Basket'}
             </button>
 
             <button
               type="button"
               onClick={guarded('save items to your Wishlist', () =>
-                dispatch(toggleWishlist(asListing(listing))),
+                toggle(asListing(listing)),
               )}
-              className="border-navy-800 text-navy-800 hover:bg-tile flex h-11 items-center justify-center gap-2 rounded-full border bg-white px-6 text-[14px] font-bold transition"
+              disabled={saving}
+              aria-busy={saving}
+              className="border-navy-800 text-navy-800 hover:bg-tile flex h-11 items-center justify-center gap-2 rounded-full border bg-white px-6 text-[14px] font-bold transition disabled:cursor-default disabled:opacity-70"
             >
               <Heart className={cn('h-4 w-4', saved && 'fill-navy-800 text-navy-800')} />
-              {saved ? 'Saved to Wishlist' : 'Add to Wishlist'}
+              {saving ? 'Saving...' : saved ? 'Saved to Wishlist' : 'Add to Wishlist'}
             </button>
           </div>
 

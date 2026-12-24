@@ -35,6 +35,11 @@ export interface Listing {
   cta: CallToAction
   /** Short offer flash, e.g. "20% off". */
   offer?: string
+  /**
+   * The discount code this product advertises, if any. Matches a `code` from
+   * `customer/coupons` — the only real link between a product and a coupon.
+   */
+  shnouponCode?: string
   /** Sub-label used by web cards in place of a price, e.g. "Official website". */
   subLabel?: string
 }

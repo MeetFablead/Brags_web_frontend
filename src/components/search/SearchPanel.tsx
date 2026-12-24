@@ -2,11 +2,13 @@ import { searchLocations } from '@/data/homeContent'
 import { cn } from '@/lib/cn'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
-  clearCategorySuggestions,
-  searchCategorySuggestions,
-  selectCategorySearchError,
-  selectCategorySearchStatus,
-  selectCategorySuggestions,
+  clearSuggestions,
+  fetchSuggestions,
+  selectSuggestBusinesses,
+  selectSuggestCategories,
+  selectSuggestError,
+  selectSuggestStatus,
+  selectSuggestTerms,
 } from '@/store/catalogueSlice'
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -15,6 +17,7 @@ import {
   FaFolderOpen,
   FaLocationDot,
   FaMagnifyingGlass,
+  FaStore,
   FaWandMagicSparkles,
 } from 'react-icons/fa6'
 
@@ -42,6 +45,8 @@ const COPY: Record<SearchMode, { prompt: string; placeholder: string; action: st
 const MIN_SUGGEST_LENGTH = 2
 /** Quiet period after the last keystroke before the request goes out. */
 const SUGGEST_DEBOUNCE_MS = 300
+/** Rows per group. Must be a positive integer — see `fetchSearchSuggestions`. */
+const SUGGEST_LIMIT = 6
 
 interface SearchPanelProps {
   mode: SearchMode
@@ -70,10 +75,13 @@ export function SearchPanel({
 
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  const suggestions = useAppSelector(selectCategorySuggestions)
-  const suggestStatus = useAppSelector(selectCategorySearchStatus)
-  const suggestError = useAppSelector(selectCategorySearchError)
+  const terms = useAppSelector(selectSuggestTerms)
+  const suggestions = useAppSelector(selectSuggestCategories)
+  const businesses = useAppSelector(selectSuggestBusinesses)
+  const suggestStatus = useAppSelector(selectSuggestStatus)
+  const suggestError = useAppSelector(selectSuggestError)
   const isSuggesting = suggestStatus === 'loading'
+  const hasAny = terms.length > 0 || suggestions.length > 0 || businesses.length > 0
 
   // Move the caret into the panel as soon as it opens, and again on tab change.
   useEffect(() => {
@@ -85,14 +93,14 @@ export function SearchPanel({
     const term = query.trim()
 
     if (term.length < MIN_SUGGEST_LENGTH) {
-      dispatch(clearCategorySuggestions())
+      dispatch(clearSuggestions())
       return
     }
 
     let request: { abort: () => void } | undefined
 
     const timer = window.setTimeout(() => {
-      request = dispatch(searchCategorySuggestions(term))
+      request = dispatch(fetchSuggestions({ query: term, limit: SUGGEST_LIMIT }))
     }, SUGGEST_DEBOUNCE_MS)
 
     return () => {
@@ -100,6 +108,18 @@ export function SearchPanel({
       request?.abort()
     }
   }, [dispatch, query])
+
+  /** A term suggestion runs an ordinary search for that text. */
+  function runTerm(term: string) {
+    onClose()
+    navigate(`/search?q=${encodeURIComponent(term)}&mode=${mode}`)
+  }
+
+  /** Businesses link by `business_id`; `id` is not unique across brands. */
+  function openBusiness(businessId: number) {
+    onClose()
+    navigate(`/business/${businessId}`)
+  }
 
   function openCategory(categoryName: string) {
     onClose()
@@ -171,38 +191,106 @@ export function SearchPanel({
               >
                 {suggestError}
               </p>
-            ) : isSuggesting && suggestions.length === 0 ? (
-              <p className="text-[12px] text-slate-400">Searching categories...</p>
-            ) : suggestions.length > 0 ? (
-              <>
-                <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
-                  Categories
-                </p>
-                <ul className="mt-1.5 max-h-48 overflow-y-auto">
-                  {suggestions.map((suggestion) => (
-                    <li key={suggestion.id}>
-                      <button
-                        type="button"
-                        onClick={() => openCategory(suggestion.name)}
-                        className="hover:bg-tile flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition"
-                      >
-                        <FaFolderOpen
-                          className="text-accent-500 h-3 w-3 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0 flex-1 truncate text-[13px] text-slate-700">
-                          {suggestion.parent_name && (
-                            <span className="text-slate-400">{suggestion.parent_name} › </span>
-                          )}
-                          <span className="font-semibold text-slate-800">{suggestion.name}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
+            ) : isSuggesting && !hasAny ? (
+              <p className="text-[12px] text-slate-400">Searching...</p>
+            ) : hasAny ? (
+              <div className="max-h-72 space-y-3 overflow-y-auto">
+                {terms.length > 0 && (
+                  <section>
+                    <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                      Suggestions
+                    </p>
+                    <ul className="mt-1.5">
+                      {terms.map((term) => (
+                        <li key={term}>
+                          <button
+                            type="button"
+                            onClick={() => runTerm(term)}
+                            className="hover:bg-tile flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition"
+                          >
+                            <FaMagnifyingGlass
+                              className="h-3 w-3 shrink-0 text-slate-400"
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-700">
+                              {term}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+
+                {suggestions.length > 0 && (
+                  <section>
+                    <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                      Categories
+                    </p>
+                    <ul className="mt-1.5">
+                      {suggestions.map((suggestion) => (
+                        <li key={suggestion.id}>
+                          <button
+                            type="button"
+                            onClick={() => openCategory(suggestion.name)}
+                            className="hover:bg-tile flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition"
+                          >
+                            <FaFolderOpen
+                              className="text-accent-500 h-3 w-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800">
+                              {suggestion.name}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+
+                {businesses.length > 0 && (
+                  <section>
+                    <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                      Businesses
+                    </p>
+                    <ul className="mt-1.5">
+                      {/*
+                        Keyed on brand_id: `id` is the seller id and is NOT
+                        unique — two brands can share one.
+                      */}
+                      {businesses.map((business) => (
+                        <li key={business.brand_id}>
+                          <button
+                            type="button"
+                            onClick={() => openBusiness(business.business_id)}
+                            className="hover:bg-tile flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition"
+                          >
+                            {business.logo_url ? (
+                              <img
+                                src={business.logo_url}
+                                alt=""
+                                loading="lazy"
+                                className="h-5 w-5 shrink-0 rounded-full bg-slate-100 object-cover"
+                              />
+                            ) : (
+                              <FaStore
+                                className="text-accent-500 h-3 w-3 shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800">
+                              {business.name}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </div>
             ) : suggestStatus === 'succeeded' ? (
-              <p className="text-[12px] text-slate-400">No matching categories.</p>
+              <p className="text-[12px] text-slate-400">No matches.</p>
             ) : null}
           </div>
         )}

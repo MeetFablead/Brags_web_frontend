@@ -3,6 +3,7 @@ import { BackButton } from '@/components/layout/BackButton'
 import { getListing } from '@/data/listingContent'
 import { videoToListingDetail } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
+import { recordListingView } from '@/store/recentlyViewedSlice'
 import {
   fetchVideoDetail,
   selectVideoDetail,
@@ -27,6 +28,14 @@ export function ListingPage() {
   useEffect(() => {
     if (numericId !== null) {
       void dispatch(fetchVideoDetail(numericId))
+    }
+  }, [dispatch, numericId])
+
+  // Opening a listing is what makes it "recently viewed". Tracking is passive:
+  // a failure is swallowed in the thunk rather than shown on the page.
+  useEffect(() => {
+    if (numericId !== null) {
+      void dispatch(recordListingView(numericId))
     }
   }, [dispatch, numericId])
 

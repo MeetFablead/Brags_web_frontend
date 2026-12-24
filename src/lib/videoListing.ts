@@ -54,6 +54,7 @@ export function videoToListing(item: VideoItem): Listing {
     // straight to the external site (design feedback, item 14).
     cta: isWebCard ? 'website' : 'shop',
     offer: item.shnoupon_code ? 'Shnoupon' : undefined,
+    shnouponCode: item.shnoupon_code || undefined,
     subLabel: isWebCard
       ? item.website_name || item.website_domain || 'External website'
       : undefined,

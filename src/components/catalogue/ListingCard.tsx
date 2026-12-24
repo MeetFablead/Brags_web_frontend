@@ -1,10 +1,9 @@
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { VideoPreviewModal } from '@/components/modals/VideoPreviewModal'
 import { cn } from '@/lib/cn'
-import { useAppDispatch, useAppSelector } from '@/store'
-import { selectIsAuthenticated } from '@/store/authSlice'
-import { addToBasket } from '@/store/basketSlice'
-import { toggleWishlist } from '@/store/wishlistSlice'
+import { useAppSelector } from '@/store'
+import { useAddToBasket } from '@/hooks/useAddToBasket'
+import { useToggleWishlist } from '@/hooks/useToggleWishlist'
 import type { CallToAction, GuestGate, Listing } from '@/types/catalogue'
 import { ExternalLink, Heart, Play } from 'lucide-react'
 import { useState } from 'react'
@@ -39,9 +38,11 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ listing, className }: ListingCardProps) {
-  const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  const signedIn = useAppSelector(selectIsAuthenticated)
+  const { add, addingId } = useAddToBasket()
+  const { toggle, savingId } = useToggleWishlist()
+  const adding = addingId === listing.id
+  const saving = savingId === listing.id
   const saved = useAppSelector((state) => state.wishlist.items.some((i) => i.id === listing.id))
   const inBasket = useAppSelector((state) =>
     state.basket.items.some((i) => i.listing.id === listing.id),
@@ -131,16 +132,23 @@ export function ListingCard({ listing, className }: ListingCardProps) {
             type="button"
             onClick={(e) => {
               e.stopPropagation()
-              if (signedIn) dispatch(toggleWishlist(listing))
-              else setGate('save items to your Wishlist')
+              if (!toggle(listing)) setGate('save items to your Wishlist')
             }}
             aria-pressed={saved}
+            aria-busy={saving}
+            disabled={saving}
             aria-label={
               saved ? `Remove ${listing.title} from Wishlist` : `Save ${listing.title} to Wishlist`
             }
-            className="hover:text-navy-800 -mt-0.5 shrink-0 rounded-full p-0.5 text-slate-400 transition"
+            className="hover:text-navy-800 -mt-0.5 shrink-0 rounded-full p-0.5 text-slate-400 transition disabled:opacity-50"
           >
-            <Heart className={cn('h-4 w-4', saved && 'fill-navy-800 text-navy-800')} />
+            <Heart
+              className={cn(
+                'h-4 w-4',
+                saved && 'fill-navy-800 text-navy-800',
+                saving && 'animate-pulse',
+              )}
+            />
           </button>
         </div>
 
@@ -168,17 +176,18 @@ export function ListingCard({ listing, className }: ListingCardProps) {
             e.stopPropagation()
             // Only "Add to Basket" collects the item; the other calls to action
             // hand the consumer over to the business's own site (brief §06).
-            if (listing.cta === 'shop') {
-              if (signedIn) dispatch(addToBasket({ listing }))
-              else setGate('add items to your Basket')
+            if (listing.cta === 'shop' && !add(listing)) {
+              setGate('add items to your Basket')
             }
           }}
+          disabled={adding}
+          aria-busy={adding}
           className={cn(
-            'mt-2.5 w-full rounded-full px-3 py-1.5 text-[11px] font-semibold text-slate-900 transition',
+            'mt-2.5 w-full rounded-full px-3 py-1.5 text-[11px] font-semibold text-slate-900 transition disabled:cursor-default disabled:opacity-70',
             isWebCard ? 'bg-website hover:bg-website-hover' : 'bg-basket hover:bg-basket-hover',
           )}
         >
-          {CTA_LABEL[listing.cta]}
+          {adding ? 'Adding...' : CTA_LABEL[listing.cta]}
         </button>
       </div>
     </article>

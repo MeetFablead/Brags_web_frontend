@@ -8,7 +8,6 @@ import { NewsletterStrip } from '@/components/home/NewsletterStrip'
 import { OurStoryBanner } from '@/components/home/OurStoryBanner'
 import { PromoBanners } from '@/components/home/PromoBanners'
 import { RegistrationPrompt } from '@/components/home/RegistrationPrompt'
-import { recentlyViewed } from '@/data/homeContent'
 import { videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
@@ -17,6 +16,12 @@ import {
   selectVideosError,
   selectVideosStatus,
 } from '@/store/catalogueSlice'
+import {
+  loadRecentlyViewed,
+  selectRecentlyViewed,
+  selectRecentlyViewedError,
+  selectRecentlyViewedStatus,
+} from '@/store/recentlyViewedSlice'
 import { useEffect, useMemo } from 'react'
 
 /** Cards in the featured row; the feed is paged, the homepage shows one row. */
@@ -27,6 +32,9 @@ export function HomePage() {
   const videos = useAppSelector(selectVideos)
   const videosStatus = useAppSelector(selectVideosStatus)
   const videosError = useAppSelector(selectVideosError)
+  const recentlyViewed = useAppSelector(selectRecentlyViewed)
+  const recentStatus = useAppSelector(selectRecentlyViewedStatus)
+  const recentError = useAppSelector(selectRecentlyViewedError)
 
   // The feed outlives this page, so it is only fetched when nothing is cached.
   useEffect(() => {
@@ -34,6 +42,13 @@ export function HomePage() {
       void dispatch(fetchVideos({ page: 1, per_page: FEATURED_PER_PAGE }))
     }
   }, [dispatch, videosStatus])
+
+  // Tracked per browser for guests and per account once signed in, so it is
+  // refetched whenever the identity behind it could have changed.
+  useEffect(() => {
+    const promise = dispatch(loadRecentlyViewed())
+    return () => promise.abort()
+  }, [dispatch])
 
   const featured = useMemo(() => videos.map(videoToListing), [videos])
 
@@ -65,13 +80,22 @@ export function HomePage() {
 
       <LocalBusinesses />
 
-      <ListingSection
-        id="recently-viewed"
-        title="Recently viewed"
-        listings={recentlyViewed}
-        actionLabel="See all"
-        actionTo="/browse/recently-viewed"
-      />
+      {/* Hidden entirely until there is something to show — an empty row of
+          "Recently viewed" on a first visit is just noise. */}
+      {(recentlyViewed.length > 0 || recentStatus === 'loading' || recentError) && (
+        <ListingSection
+          id="recently-viewed"
+          title="Recently viewed"
+          listings={recentlyViewed}
+          actionLabel="See all"
+          actionTo="/browse/recently-viewed"
+          loading={recentStatus === 'loading'}
+          error={recentError}
+          onRetry={() => {
+            void dispatch(loadRecentlyViewed())
+          }}
+        />
+      )}
 
       <HowItWorks />
 

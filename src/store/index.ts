@@ -5,6 +5,8 @@ import basketReducer from '@/store/basketSlice'
 import catalogueReducer from '@/store/catalogueSlice'
 import profileReducer from '@/store/profileSlice'
 import purchasedReducer from '@/store/purchasedSlice'
+import couponsReducer from '@/store/couponsSlice'
+import recentlyViewedReducer from '@/store/recentlyViewedSlice'
 import savedBusinessesReducer from '@/store/savedBusinessesSlice'
 import supportReducer from '@/store/supportSlice'
 import wishlistReducer from '@/store/wishlistSlice'
@@ -40,8 +42,10 @@ const rootReducer = combineReducers({
   auth: authReducer,
   basket: basketReducer,
   catalogue: catalogueReducer,
+  coupons: couponsReducer,
   profile: profileReducer,
   purchased: purchasedReducer,
+  recentlyViewed: recentlyViewedReducer,
   savedBusinesses: savedBusinessesReducer,
   support: supportReducer,
   wishlist: wishlistReducer,

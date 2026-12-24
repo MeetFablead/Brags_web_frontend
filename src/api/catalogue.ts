@@ -106,6 +106,8 @@ export interface VideoItem {
   status: string
   brand: string
   brand_id: number | null
+  brand_slug?: string | null
+  business_id?: number | null
   brand_term_id: number | null
   seller_id: number | null
   brand_name: string
@@ -138,6 +140,14 @@ export interface VideoItem {
   location_radius: number | null
   brags_tag: string
   shnoupon_code: string
+  /**
+   * Public discount metadata, added alongside `search/ai`. `shnoupon_badge` is
+   * a ready-made label such as "20% OFF" that can be shown to a guest without
+   * revealing the code itself. `null` on every staging record so far.
+   */
+  shnoupon_discount_type?: string | null
+  shnoupon_discount_value?: string | number | null
+  shnoupon_badge?: string | null
   amazon_asin: string
   amazon_uk_url: string
   buy_on_amazon_url: string
@@ -242,6 +252,147 @@ export interface VideoSearchResponse {
   /** The term the API actually searched on. */
   query?: string
   data?: VideoSearchData
+}
+
+/** A category offered by the type-ahead. */
+export interface SuggestionCategory {
+  id: number
+  name: string
+  slug: string
+  /** `null` on every staging record. */
+  icon: string | null
+}
+
+/**
+ * A business offered by the type-ahead.
+ *
+ * ⚠ `id` is **not unique** — two different brands can share one, because it is
+ * the seller id. Key React lists on `brand_id`, and link on `business_id`.
+ */
+export interface SuggestionBusiness {
+  id: number
+  business_id: number
+  brand_id: number
+  name: string
+  slug: string
+  logo_url: string | null
+}
+
+export interface SearchSuggestionsData {
+  /** Free-text completions: product titles, brand names and category names. */
+  terms: string[]
+  categories: SuggestionCategory[]
+  businesses: SuggestionBusiness[]
+}
+
+export interface SearchSuggestionsResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+  query?: string
+  data?: SearchSuggestionsData
+}
+
+/**
+ * Header type-ahead. Public — no bearer token.
+ *
+ * Supersedes `customer/categories/search`, which returned categories only.
+ * With an empty `q` the server returns a default set, which makes this usable
+ * to populate the panel before the user has typed anything.
+ *
+ * ⚠ `limit` fails unsafely, exactly like `customer/recently-viewed`: a value
+ * the server cannot read as a positive integer — `abc`, `0`, `-1` — returns
+ * **one** row per group rather than a 400. `sanitiseLimit` drops those so the
+ * param is omitted and the server default applies.
+ */
+export async function fetchSearchSuggestions(
+  query: string,
+  limit?: number,
+  signal?: AbortSignal,
+) {
+  const safeLimit =
+    limit !== undefined && Number.isInteger(limit) && limit > 0 ? limit : undefined
+
+  const { data } = await apiClient.get<SearchSuggestionsResponse>('search/suggestions', {
+    params: { q: query, ...(safeLimit !== undefined && { limit: safeLimit }) },
+    signal,
+  })
+  return data
+}
+
+/** `ai` is Ask Wyn, which adds external web cards. `classic` is keyword only. */
+export type SearchMode = 'ai' | 'classic'
+
+export interface AiSearchFilters {
+  category?: string
+  subcategory?: string
+  /** e.g. `"product"`. Empty string means any. */
+  type?: string
+  min_price?: number
+  max_price?: number
+  shnoupons_only?: boolean
+}
+
+export interface AiSearchPayload {
+  query: string
+  mode: SearchMode
+  location?: string
+  radius_miles?: number
+  filters?: AiSearchFilters
+  page?: number
+  per_page?: number
+  /** `"relevance"` in every verified sample. */
+  sort?: string
+}
+
+/** What the server actually applied, which is not always what was sent. */
+export interface AiAppliedFilters {
+  type?: string
+  min_price?: number
+  max_price?: number
+  shnoupons_only?: boolean
+  location?: string
+  radius_miles?: number
+}
+
+/**
+ * The Ask Wyn search response.
+ *
+ * ⚠ This envelope is **flat** — results sit at the top level, not under `data`
+ * like every other endpoint in this API.
+ */
+export interface AiSearchResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+  mode?: SearchMode
+  query?: string
+  total?: number
+  page?: number
+  per_page?: number
+  pages?: number
+  sort?: string
+  applied_filters?: AiAppliedFilters
+  /** Businesses registered with Brags. Full `VideoItem` records. */
+  registered_results?: VideoItem[]
+  /** External sites. Also full `VideoItem` records, with `is_web_card: true`. */
+  external_web_cards?: VideoItem[]
+  /** Category names to offer when a search returns little. */
+  suggested_searches?: string[]
+}
+
+/**
+ * Ask Wyn search.
+ *
+ * Supersedes `customer/videos/search`, which takes no filters, pagination or
+ * sort. Public — no bearer token required.
+ *
+ * The server rejects a request carrying no query, location or filters with
+ * `400 missing_query`, so at least one must be supplied.
+ */
+export async function aiSearch(payload: AiSearchPayload, signal?: AbortSignal) {
+  const { data } = await apiClient.post<AiSearchResponse>('search/ai', payload, { signal })
+  return data
 }
 
 export interface VideoSearchParams {

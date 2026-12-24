@@ -1,8 +1,12 @@
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { unmarkPurchased } from '@/store/purchasedSlice'
+import {
+  clearPurchasedError,
+  loadPurchasedItems,
+  unmarkPurchased,
+} from '@/store/purchasedSlice'
 import { Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FaArrowUpRightFromSquare, FaClockRotateLeft, FaRotateLeft } from 'react-icons/fa6'
 
@@ -14,9 +18,25 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', {
 
 export function PurchasedItemsPage() {
   const items = useAppSelector((state) => state.purchased.items)
+  const status = useAppSelector((state) => state.purchased.status)
+  const error = useAppSelector((state) => state.purchased.error)
+  const signedIn = useAppSelector((state) => state.auth.user !== null)
   const dispatch = useAppDispatch()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'recent' | 'az' | 'za'>('recent')
+
+  // Guests keep a local, persisted list; only a signed-in session has a
+  // server-side history to pull.
+  useEffect(() => {
+    if (!signedIn) return
+    const promise = dispatch(loadPurchasedItems())
+    return () => promise.abort()
+  }, [dispatch, signedIn])
+
+  // The slice is persisted, so a stale status or error from a previous session
+  // must not surface for a guest.
+  const isLoading = signedIn && status === 'loading'
+  const visibleError = signedIn ? error : null
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -76,7 +96,47 @@ export function PurchasedItemsPage() {
         business&rsquo;s website.
       </p>
 
-      {items.length === 0 ? (
+      {visibleError !== null && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700"
+        >
+          <span className="flex-1">{visibleError}</span>
+          <button
+            type="button"
+            onClick={() => void dispatch(loadPurchasedItems())}
+            className="rounded-full border border-red-300 px-3 py-1.5 text-[12px] font-semibold transition hover:bg-red-100"
+          >
+            Try again
+          </button>
+          <button
+            type="button"
+            onClick={() => dispatch(clearPurchasedError())}
+            className="rounded-full px-3 py-1.5 text-[12px] font-semibold underline-offset-2 hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {isLoading && items.length === 0 ? (
+        <ul className="space-y-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <li
+              key={index}
+              className="flex animate-pulse items-center gap-4 rounded-xl border border-slate-200 bg-white p-3"
+            >
+              <div className="h-16 w-16 shrink-0 rounded-lg bg-slate-200 sm:h-20 sm:w-20" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-3.5 w-2/5 rounded bg-slate-200" />
+                <div className="h-3 w-1/4 rounded bg-slate-200" />
+                <div className="h-2.5 w-1/3 rounded bg-slate-100" />
+              </div>
+              <div className="h-9 w-28 shrink-0 rounded-full bg-slate-200" />
+            </li>
+          ))}
+        </ul>
+      ) : items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-14 text-center">
           <span className="bg-tile text-accent-500 mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full">
             <FaClockRotateLeft className="h-5 w-5" aria-hidden="true" />

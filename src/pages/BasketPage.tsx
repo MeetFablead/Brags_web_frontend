@@ -1,23 +1,35 @@
 import { BasketCountdown } from '@/components/catalogue/BasketCountdown'
+import { ItemCoupons } from '@/components/catalogue/ItemCoupons'
+import { loadCoupons } from '@/store/couponsSlice'
 import { QuantityStepper } from '@/components/catalogue/QuantityStepper'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ConfirmDialog } from '@/components/modals/ConfirmDialog'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
   clearBasketError,
+  clearMergeSummary,
   loadBasket,
   removeBasketLine,
   removeFromBasket,
-  selectBasketCartId,
-  selectBasketCouponApplied,
   selectBasketError,
+  selectBasketMergeSummary,
+  selectBasketMerging,
   selectBasketRemovingId,
   selectBasketStatus,
-  selectBasketTotals,
+  setBasketQuantity,
   setQuantity,
+  type BasketEntry,
 } from '@/store/basketSlice'
-import { markPurchased } from '@/store/purchasedSlice'
-import { toggleWishlist } from '@/store/wishlistSlice'
+import { useToggleWishlist } from '@/hooks/useToggleWishlist'
+import {
+  clearPurchasedError,
+  clearPurchasedMessage,
+  markPurchased,
+  markPurchasedLine,
+  selectPurchasedError,
+  selectPurchasedMarkingId,
+  selectPurchasedMessage,
+} from '@/store/purchasedSlice'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -35,13 +47,16 @@ type ConfirmAction = { type: 'remove'; id: string; title: string } | { type: 'cl
 export function BasketPage() {
   const items = useAppSelector((state) => state.basket.items)
   const signedIn = useAppSelector((state) => state.auth.user !== null)
-  const totals = useAppSelector(selectBasketTotals)
-  const cartId = useAppSelector(selectBasketCartId)
-  const couponApplied = useAppSelector(selectBasketCouponApplied)
   const status = useAppSelector(selectBasketStatus)
   const error = useAppSelector(selectBasketError)
   const removingId = useAppSelector(selectBasketRemovingId)
+  const merging = useAppSelector(selectBasketMerging)
+  const mergeSummary = useAppSelector(selectBasketMergeSummary)
+  const markingId = useAppSelector(selectPurchasedMarkingId)
+  const purchasedError = useAppSelector(selectPurchasedError)
+  const purchasedMessage = useAppSelector(selectPurchasedMessage)
   const dispatch = useAppDispatch()
+  const { toggle: toggleSaved } = useToggleWishlist()
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null)
 
   // The Basket is shared with Shnoup, so the server copy is authoritative for
@@ -52,9 +67,17 @@ export function BasketPage() {
     return () => promise.abort()
   }, [dispatch, signedIn])
 
+  // Codes are fetched once for the page and filtered per item, rather than
+  // each row fetching its own.
+  useEffect(() => {
+    if (!signedIn) return
+    const promise = dispatch(loadCoupons())
+    return () => promise.abort()
+  }, [dispatch, signedIn])
+
   // The slice is persisted, so a stale status or error could otherwise follow
   // the user into a signed-out session.
-  const isLoading = signedIn && status === 'loading'
+  const isLoading = signedIn && (status === 'loading' || merging)
   const visibleError = signedIn ? error : null
 
   /**
@@ -75,15 +98,48 @@ export function BasketPage() {
     [dispatch, signedIn],
   )
 
+  /** Quantity changes go through the same POST, for a signed-in Basket. */
+  const changeQuantity = useCallback(
+    (listing: BasketEntry['listing'], next: number) => {
+      const videoId = Number(listing.id)
+      if (signedIn && Number.isInteger(videoId) && videoId > 0) {
+        void dispatch(setBasketQuantity({ listing, quantity: next }))
+        return
+      }
+      dispatch(setQuantity({ id: listing.id, quantity: next }))
+    },
+    [dispatch, signedIn],
+  )
+
+  /**
+   * "I Purchased This" moves the line into My SHNOUPs.
+   *
+   * For a signed-in user the server performs the move, so no Basket delete is
+   * sent — the thunk reloads the Basket, which is what drops the row. Guests
+   * and fixture listings keep the local mark-and-remove.
+   */
+  const purchase = useCallback(
+    (listing: BasketEntry['listing']) => {
+      const videoId = Number(listing.id)
+      if (signedIn && Number.isInteger(videoId) && videoId > 0) {
+        void dispatch(markPurchasedLine({ id: listing.id, videoId, listing }))
+        return
+      }
+      dispatch(markPurchased(listing))
+      removeItem(listing.id)
+    },
+    [dispatch, signedIn, removeItem],
+  )
+
   /** When the 60 minutes run out the item moves to the Wishlist, as promised. */
   const expire = useCallback(
     (id: string) => () => {
       const entry = items.find((item) => item.listing.id === id)
       if (!entry) return
-      dispatch(toggleWishlist(entry.listing))
+      toggleSaved(entry.listing)
       removeItem(id)
     },
-    [dispatch, items, removeItem],
+    [items, removeItem, toggleSaved],
   )
 
   return (
@@ -91,12 +147,47 @@ export function BasketPage() {
       <PageHeader
         title="Basket"
         subtitle={
-          isLoading
-            ? 'Syncing your Basket...'
-            : `${items.length} ${items.length === 1 ? 'item' : 'items'}`
+          merging
+            ? 'Merging your Basket...'
+            : isLoading
+              ? 'Syncing your Basket...'
+              : `${items.length} ${items.length === 1 ? 'item' : 'items'}`
         }
         crumbs={[{ label: 'Basket' }]}
       />
+
+      {signedIn && mergeSummary && mergeSummary.merged + mergeSummary.movedToWishlist > 0 && (
+        <p
+          role="status"
+          className="bg-tile text-navy-800 mb-4 flex flex-wrap items-center gap-2 rounded-lg px-4 py-2.5 text-[12px] font-medium"
+        >
+          <FaCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {mergeSummary.merged > 0 && (
+            <span>
+              {mergeSummary.merged} {mergeSummary.merged === 1 ? 'item' : 'items'} from your
+              guest Basket {mergeSummary.merged === 1 ? 'was' : 'were'} added to your account.
+            </span>
+          )}
+          {mergeSummary.movedToWishlist > 0 && (
+            <span>
+              {mergeSummary.movedToWishlist}{' '}
+              {mergeSummary.movedToWishlist === 1 ? 'item' : 'items'} had expired and{' '}
+              {mergeSummary.movedToWishlist === 1 ? 'was' : 'were'} moved to your{' '}
+              <Link to="/wishlist" className="font-bold underline underline-offset-2">
+                Wishlist
+              </Link>
+              .
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => dispatch(clearMergeSummary())}
+            className="ml-auto shrink-0 font-semibold underline underline-offset-2"
+          >
+            Dismiss
+          </button>
+        </p>
+      )}
 
       {visibleError && (
         <p
@@ -121,6 +212,41 @@ export function BasketPage() {
         </p>
       )}
 
+      {signedIn && purchasedError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+        >
+          {purchasedError}{' '}
+          <button
+            type="button"
+            onClick={() => dispatch(clearPurchasedError())}
+            className="font-semibold underline underline-offset-2"
+          >
+            Dismiss
+          </button>
+        </p>
+      )}
+
+      {signedIn && purchasedMessage && (
+        <p
+          role="status"
+          className="bg-tile text-navy-800 mb-4 rounded-lg px-3 py-2 text-[12px] font-medium"
+        >
+          {purchasedMessage}{' '}
+          <Link to="/purchased" className="font-semibold underline underline-offset-2">
+            View My SHNOUPs
+          </Link>{' '}
+          <button
+            type="button"
+            onClick={() => dispatch(clearPurchasedMessage())}
+            className="font-semibold underline underline-offset-2"
+          >
+            Dismiss
+          </button>
+        </p>
+      )}
+
       {items.length === 0 ? (
         <EmptyBasket />
       ) : (
@@ -131,7 +257,7 @@ export function BasketPage() {
           </p>
 
           <ul className="space-y-3">
-            {items.map(({ listing, quantity, addedAt }) => (
+            {items.map(({ listing, quantity, addedAt, expiresAt }) => (
               <li
                 key={listing.id}
                 className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-3"
@@ -160,7 +286,15 @@ export function BasketPage() {
                       }).format(listing.price)}
                     </p>
                   )}
-                  <BasketCountdown addedAt={addedAt} onExpire={expire(listing.id)} />
+                  <BasketCountdown
+                    addedAt={addedAt}
+                    expiresAt={expiresAt}
+                    onExpire={expire(listing.id)}
+                  />
+                  <ItemCoupons
+                    listingId={listing.id}
+                    shnouponCode={listing.shnouponCode}
+                  />
                 </div>
 
                 <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
@@ -168,7 +302,7 @@ export function BasketPage() {
                     size="sm"
                     value={quantity}
                     label={`Quantity for ${listing.title}`}
-                    onChange={(next) => dispatch(setQuantity({ id: listing.id, quantity: next }))}
+                    onChange={(next) => changeQuantity(listing, next)}
                   />
 
                   <a
@@ -183,20 +317,23 @@ export function BasketPage() {
 
                   <button
                     type="button"
-                    onClick={() => {
-                      dispatch(markPurchased(listing))
-                      removeItem(listing.id)
-                    }}
-                    className="hover:border-accent-400 flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-700 transition"
+                    onClick={() => purchase(listing)}
+                    disabled={markingId === listing.id}
+                    aria-busy={markingId === listing.id}
+                    className="hover:border-accent-400 flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-700 transition disabled:opacity-60"
                   >
-                    <FaCheck className="h-3 w-3" aria-hidden="true" />
-                    I Purchased This
+                    {markingId === listing.id ? (
+                      <FaSpinner className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <FaCheck className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    {markingId === listing.id ? 'Moving...' : 'I Purchased This'}
                   </button>
 
                   <button
                     type="button"
                     onClick={() => {
-                      dispatch(toggleWishlist(listing))
+                      toggleSaved(listing)
                       removeItem(listing.id)
                     }}
                     aria-label={`Save ${listing.title} to Wishlist`}
@@ -225,34 +362,6 @@ export function BasketPage() {
               </li>
             ))}
           </ul>
-
-          {signedIn && totals && (
-            <section
-              aria-label="Basket summary"
-              className="mt-5 rounded-xl border border-slate-200 bg-white p-4"
-            >
-              <h2 className="text-navy-800 mb-3 text-[14px] font-extrabold">Summary</h2>
-
-              <dl className="space-y-1.5 text-[13px]">
-                <SummaryRow label="Subtotal" value={totals.subtotal} />
-                {totals.vatAmount !== '0.00' && (
-                  <SummaryRow label="VAT" value={totals.vatAmount} />
-                )}
-                {couponApplied && (
-                  <SummaryRow label="Discount" value={`-${totals.discountAmount}`} />
-                )}
-                <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-[15px] font-extrabold text-slate-900">
-                  <dt>Total</dt>
-                  <dd>{formatMoney(totals.total)}</dd>
-                </div>
-              </dl>
-
-              <p className="mt-3 text-[11px] text-slate-400">
-                Totals come from your shared Brags and Shnoup Basket
-                {cartId ? ` (${cartId})` : ''}. They are for reference only.
-              </p>
-            </section>
-          )}
 
           <div className="mt-5 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[12px] text-slate-600">
@@ -288,25 +397,6 @@ export function BasketPage() {
         }
         confirmLabel={confirmAction?.type === 'clear' ? 'Empty Basket' : 'Remove'}
       />
-    </div>
-  )
-}
-
-/** The API sends decimal strings ("0.00"), so they are formatted, not parsed. */
-function formatMoney(value: string) {
-  const amount = Number(value)
-  if (!Number.isFinite(amount)) return value
-  return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(amount)
-}
-
-function SummaryRow({ label, value }: { label: string; value: string }) {
-  const negative = value.startsWith('-')
-  const formatted = negative ? `-${formatMoney(value.slice(1))}` : formatMoney(value)
-
-  return (
-    <div className="flex items-center justify-between text-slate-600">
-      <dt>{label}</dt>
-      <dd className="font-semibold text-slate-900">{formatted}</dd>
     </div>
   )
 }

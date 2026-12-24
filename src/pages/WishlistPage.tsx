@@ -1,11 +1,18 @@
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ConfirmDialog } from '@/components/modals/ConfirmDialog'
+import { cn } from '@/lib/cn'
+import { useAddToBasket } from '@/hooks/useAddToBasket'
+import { useToggleWishlist } from '@/hooks/useToggleWishlist'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { addToBasket } from '@/store/basketSlice'
 import { removeSavedBusiness } from '@/store/savedBusinessesSlice'
-import { removeFromWishlist } from '@/store/wishlistSlice'
+import {
+  clearWishlistError,
+  loadWishlist,
+  selectWishlistError,
+  selectWishlistStatus,
+} from '@/store/wishlistSlice'
 import { Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   FaArrowUpRightFromSquare,
@@ -24,7 +31,25 @@ type ConfirmRemoval =
 export function WishlistPage() {
   const items = useAppSelector((state) => state.wishlist.items)
   const businesses = useAppSelector((state) => state.savedBusinesses.items)
+  const signedIn = useAppSelector((state) => state.auth.user !== null)
+  const status = useAppSelector(selectWishlistStatus)
+  const error = useAppSelector(selectWishlistError)
   const dispatch = useAppDispatch()
+
+  // The Wishlist is shared with Shnoup and held server-side. Guests keep a
+  // local one — the endpoint needs a bearer token.
+  useEffect(() => {
+    if (!signedIn) return
+    const promise = dispatch(loadWishlist())
+    return () => promise.abort()
+  }, [dispatch, signedIn])
+
+  // The slice is persisted, so a stale status or error could otherwise follow
+  // the user into a signed-out session.
+  const isLoading = signedIn && status === 'loading'
+  const visibleError = signedIn ? error : null
+  const { add, addingId } = useAddToBasket()
+  const { remove: unsave, savingId } = useToggleWishlist()
   const [confirmRemoval, setConfirmRemoval] = useState<ConfirmRemoval>(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'recent' | 'az' | 'za'>('recent')
@@ -59,11 +84,38 @@ export function WishlistPage() {
     <div className="mx-auto max-w-[1280px] px-4 py-6">
       <PageHeader
         title="Wishlist"
-        subtitle={`${items.length} saved ${items.length === 1 ? 'item' : 'items'} · ${
-          businesses.length
-        } saved ${businesses.length === 1 ? 'business' : 'businesses'}`}
+        subtitle={
+          isLoading
+            ? 'Syncing your Wishlist...'
+            : `${items.length} saved ${items.length === 1 ? 'item' : 'items'} · ${
+                businesses.length
+              } saved ${businesses.length === 1 ? 'business' : 'businesses'}`
+        }
         crumbs={[{ label: 'Wishlist' }]}
       />
+
+      {visibleError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+        >
+          {visibleError}{' '}
+          <button
+            type="button"
+            onClick={() => void dispatch(loadWishlist())}
+            className="font-semibold underline underline-offset-2"
+          >
+            Try again
+          </button>{' '}
+          <button
+            type="button"
+            onClick={() => dispatch(clearWishlistError())}
+            className="font-semibold underline underline-offset-2"
+          >
+            Dismiss
+          </button>
+        </p>
+      )}
 
       {(items.length > 0 || businesses.length > 0) && (
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -97,7 +149,22 @@ export function WishlistPage() {
 
       <h2 className="text-navy-800 mb-3 text-[15px] font-extrabold">Saved items</h2>
 
-      {items.length === 0 ? (
+      {isLoading && items.length === 0 ? (
+        <ul aria-busy="true" className="space-y-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <li
+              key={index}
+              className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-3"
+            >
+              <div className="h-16 w-16 shrink-0 animate-pulse rounded-lg bg-slate-200 sm:h-20 sm:w-20" />
+              <div className="min-w-0 flex-1">
+                <div className="h-3.5 w-1/3 animate-pulse rounded bg-slate-200" />
+                <div className="mt-2 h-3 w-1/4 animate-pulse rounded bg-slate-100" />
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : items.length === 0 ? (
         <EmptyWishlist />
       ) : (
         <ul className="space-y-3">
@@ -128,14 +195,16 @@ export function WishlistPage() {
                 {listing.cta === 'shop' && (
                   <button
                     type="button"
+                    disabled={addingId === listing.id}
+                    aria-busy={addingId === listing.id}
                     onClick={() => {
-                      dispatch(addToBasket({ listing }))
-                      dispatch(removeFromWishlist(listing.id))
+                      // Only drop it from the Wishlist once the Basket took it.
+                      if (add(listing)) unsave(listing)
                     }}
-                    className="bg-basket hover:bg-basket-hover flex items-center gap-2 rounded-full px-4 py-2 text-[12px] font-bold text-slate-900 transition"
+                    className="bg-basket hover:bg-basket-hover flex items-center gap-2 rounded-full px-4 py-2 text-[12px] font-bold text-slate-900 transition disabled:cursor-default disabled:opacity-70"
                   >
                     <FaBasketShopping className="h-3 w-3" aria-hidden="true" />
-                    Move to Basket
+                    {addingId === listing.id ? 'Moving...' : 'Move to Basket'}
                   </button>
                 )}
 
@@ -145,9 +214,14 @@ export function WishlistPage() {
                     setConfirmRemoval({ type: 'item', id: listing.id, label: listing.title })
                   }
                   aria-label={`Remove ${listing.title} from Wishlist`}
-                  className="grid h-9 w-9 place-items-center rounded-full border border-slate-300 text-slate-500 transition hover:border-red-300 hover:text-red-500"
+                  aria-busy={savingId === listing.id}
+                  disabled={savingId === listing.id}
+                  className="grid h-9 w-9 place-items-center rounded-full border border-slate-300 text-slate-500 transition hover:border-red-300 hover:text-red-500 disabled:cursor-default disabled:opacity-50"
                 >
-                  <FaTrash className="h-3 w-3" aria-hidden="true" />
+                  <FaTrash
+                    className={cn('h-3 w-3', savingId === listing.id && 'animate-pulse')}
+                    aria-hidden="true"
+                  />
                 </button>
               </div>
             </li>
@@ -235,7 +309,10 @@ export function WishlistPage() {
         open={confirmRemoval !== null}
         onClose={() => setConfirmRemoval(null)}
         onConfirm={() => {
-          if (confirmRemoval?.type === 'item') dispatch(removeFromWishlist(confirmRemoval.id))
+          if (confirmRemoval?.type === 'item') {
+            const entry = items.find((i) => i.id === confirmRemoval.id)
+            if (entry) unsave(entry)
+          }
           else if (confirmRemoval?.type === 'business')
             dispatch(removeSavedBusiness(confirmRemoval.id))
         }}
