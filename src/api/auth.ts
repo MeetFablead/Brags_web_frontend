@@ -132,6 +132,23 @@ export async function verifyMagicLinkApi(payload: MagicLinkVerifyPayload) {
   return data
 }
 
+export type GoogleAuthPayload =
+  | {
+      id_token: string
+      platform: 'brags'
+      fcm_token: string
+    }
+  | {
+      authorization_code: string
+      redirect_uri: string
+      platform: 'brags'
+    }
+
+export async function loginWithGoogleApi(payload: GoogleAuthPayload) {
+  const { data } = await apiClient.post<RegisterCustomerResponse>('customer/auth/google', payload)
+  return data
+}
+
 export async function deleteCustomerAccount() {
   const { data } = await apiClient.delete<RegisterCustomerResponse>('customer/delete-account')
   return data

@@ -2,11 +2,13 @@ import {
   forgotPassword,
   deleteCustomerAccount,
   loginCustomer,
+  loginWithGoogleApi,
   logoutCustomer,
   registerCustomer,
   requestMagicLinkApi,
   verifyMagicLinkApi,
   type ForgotPasswordPayload,
+  type GoogleAuthPayload,
   type LoginCustomerPayload,
   type MagicLinkRequestPayload,
   type MagicLinkVerifyPayload,
@@ -172,6 +174,29 @@ export const verifyMagicLink = createAsyncThunk<
   }
 })
 
+export const loginWithGoogle = createAsyncThunk<
+  AuthResponse,
+  GoogleAuthPayload,
+  { rejectValue: string }
+>('auth/loginWithGoogle', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await loginWithGoogleApi(payload)
+    if (res.success === false) {
+      return rejectWithValue(res.message ?? 'Google sign-in failed.')
+    }
+
+    const rawUser = res.user ?? res.data?.user
+    const token = res.token ?? res.access_token ?? res.data?.token ?? res.data?.access_token ?? ''
+    const user: AuthUser = {
+      name: rawUser?.full_name ?? rawUser?.name ?? 'Google User',
+      email: rawUser?.email ?? '',
+    }
+    return { user, token }
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Google sign-in failed.'))
+  }
+})
+
 export const deleteAccount = createAsyncThunk<void, void, { rejectValue: string }>(
   'auth/deleteAccount',
   async (_, { rejectWithValue }) => {
@@ -332,6 +357,22 @@ const authSlice = createSlice({
       .addCase(verifyMagicLink.rejected, (state, action) => {
         state.status = 'failed'
         state.error = action.payload ?? 'Verification failed.'
+      })
+      .addCase(loginWithGoogle.pending, (state) => {
+        state.status = 'loading'
+        state.error = null
+      })
+      .addCase(loginWithGoogle.fulfilled, (state, action) => {
+        state.status = 'succeeded'
+        state.user = action.payload.user
+        state.token = action.payload.token
+        state.pendingEmail = null
+        state.debugToken = null
+        state.debugMagicLink = null
+      })
+      .addCase(loginWithGoogle.rejected, (state, action) => {
+        state.status = 'failed'
+        state.error = action.payload ?? 'Google sign-in failed.'
       })
   },
 })

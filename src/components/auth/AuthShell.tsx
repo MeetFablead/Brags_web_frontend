@@ -1,7 +1,10 @@
 import bragsLogo from '@/assets/brags-logo.png'
 import { PageHeader, type Crumb } from '@/components/layout/PageHeader'
+import { useAppDispatch, useAppSelector } from '@/store'
+import { loginWithGoogle, selectAuthError, selectAuthStatus } from '@/store/authSlice'
 import { Loader2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 
 /** The BRAGS wordmark flanked by rules, as the auth screens are drawn. */
 export function BragsWordmark() {
@@ -84,27 +87,92 @@ export function AuthSubmit({
 
 /** "Continue with Google / Apple" buttons, shared by Login and Register. */
 export function SocialSignIn() {
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const authStatus = useAppSelector(selectAuthStatus)
+  const authError = useAppSelector(selectAuthError)
+  const [localError, setLocalError] = useState('')
+  const isLoading = authStatus === 'loading'
+
+  const handleGoogleSignIn = () => {
+    setLocalError('')
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined
+    const googleAccounts = (
+      window as unknown as {
+        google?: {
+          accounts?: {
+            id?: {
+              initialize: (cfg: {
+                client_id: string
+                callback: (res: { credential?: string }) => void
+              }) => void
+              prompt: () => void
+            }
+          }
+        }
+      }
+    ).google?.accounts?.id
+
+    if (!clientId || !googleAccounts) {
+      setLocalError('Google Sign-In is not configured yet (missing VITE_GOOGLE_CLIENT_ID).')
+      return
+    }
+
+    googleAccounts.initialize({
+      client_id: clientId,
+      callback: async ({ credential }) => {
+        if (!credential) return
+        const result = await dispatch(
+          loginWithGoogle({
+            id_token: credential,
+            platform: 'brags',
+            fcm_token: 'web_fcm_token',
+          }),
+        )
+        if (loginWithGoogle.fulfilled.match(result)) {
+          navigate('/account', { replace: true })
+        }
+      },
+    })
+    googleAccounts.prompt()
+  }
+
+  const displayError = localError || authError
+
   return (
     <div className="space-y-2.5">
-      <SocialButton provider="Google">
-        <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-          <path
-            fill="#4285F4"
-            d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.63h6.46a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.58-5.17 3.58-8.81Z"
-          />
-          <path
-            fill="#34A853"
-            d="M12 24c3.24 0 5.96-1.08 7.94-2.92l-3.88-3c-1.08.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.09A12 12 0 0 0 12 24Z"
-          />
-          <path
-            fill="#FBBC05"
-            d="M5.29 14.28a7.2 7.2 0 0 1 0-4.56V6.63H1.28a12 12 0 0 0 0 10.74l4.01-3.09Z"
-          />
-          <path
-            fill="#EA4335"
-            d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.23 0 12 0A12 12 0 0 0 1.28 6.63l4.01 3.09C6.23 6.88 8.88 4.77 12 4.77Z"
-          />
-        </svg>
+      {displayError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+        >
+          {displayError}
+        </p>
+      )}
+
+      <SocialButton provider="Google" onClick={handleGoogleSignIn} disabled={isLoading}>
+        {isLoading ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.63h6.46a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.58-5.17 3.58-8.81Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.96-1.08 7.94-2.92l-3.88-3c-1.08.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.09A12 12 0 0 0 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.29 14.28a7.2 7.2 0 0 1 0-4.56V6.63H1.28a12 12 0 0 0 0 10.74l4.01-3.09Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.23 0 12 0A12 12 0 0 0 1.28 6.63l4.01 3.09C6.23 6.88 8.88 4.77 12 4.77Z"
+            />
+          </svg>
+        )}
       </SocialButton>
 
       <SocialButton provider="Apple">
@@ -116,11 +184,23 @@ export function SocialSignIn() {
   )
 }
 
-function SocialButton({ provider, children }: { provider: string; children: React.ReactNode }) {
+function SocialButton({
+  provider,
+  onClick,
+  disabled,
+  children,
+}: {
+  provider: string
+  onClick?: () => void
+  disabled?: boolean
+  children: React.ReactNode
+}) {
   return (
     <button
       type="button"
-      className="hover:border-accent-400 flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white text-[13px] font-semibold text-slate-800 transition"
+      onClick={onClick}
+      disabled={disabled}
+      className="hover:border-accent-400 flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white text-[13px] font-semibold text-slate-800 transition disabled:opacity-60"
     >
       {children}
       Continue with {provider}
