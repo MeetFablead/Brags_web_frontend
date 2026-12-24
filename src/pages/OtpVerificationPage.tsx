@@ -1,3 +1,5 @@
+import { resendOtpApi, verifyOtpApi } from '@/api/auth'
+import { getApiErrorMessage } from '@/api/client'
 import { AuthShell, AuthSubmit, EmailPill } from '@/components/auth/AuthShell'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { signIn } from '@/store/authSlice'
@@ -14,11 +16,38 @@ export function OtpVerificationPage() {
 
   const [digits, setDigits] = useState<string[]>(Array(LENGTH).fill(''))
   const [resent, setResent] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
   const inputsRef = useRef<(HTMLInputElement | null)[]>([])
 
   if (!email) return <Navigate to="/signin" replace />
 
-  const complete = digits.every((digit) => digit !== '')
+  const otpCode = digits.join('')
+
+  const handleVerifyOtp = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (otpCode.length !== LENGTH || loading) return
+
+    setLoading(true)
+    setError('')
+    try {
+      const res = await verifyOtpApi({ email, otp: otpCode })
+      const token = res.token ?? res.access_token ?? res.data?.token ?? res.data?.access_token ?? ''
+      const rawUser = res.user ?? res.data?.user
+      dispatch(
+        signIn({
+          name: rawUser?.full_name ?? rawUser?.name ?? email.split('@')[0],
+          email: rawUser?.email ?? email,
+          token,
+        }),
+      )
+      navigate('/account', { replace: true })
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Invalid or expired verification code.'))
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const setDigit = (index: number, value: string) => {
     const digit = value.replace(/\D/g, '').slice(-1)
@@ -51,14 +80,15 @@ export function OtpVerificationPage() {
     >
       <EmailPill email={email} />
 
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          dispatch(signIn({ name: email.split('@')[0], email }))
-          navigate('/account')
-        }}
-        className="mt-6"
-      >
+      <form onSubmit={handleVerifyOtp} className="mt-6">
+        {error && (
+          <p
+            role="alert"
+            className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+          >
+            {error}
+          </p>
+        )}
         <div className="flex justify-center gap-2" onPaste={onPaste}>
           {digits.map((digit, index) => (
             <input
@@ -78,7 +108,9 @@ export function OtpVerificationPage() {
         </div>
 
         <div className="mt-6">
-          <AuthSubmit disabled={!complete}>Verify &amp; Sign In</AuthSubmit>
+          <AuthSubmit disabled={otpCode.length !== LENGTH || loading} loading={loading}>
+            {loading ? 'Verifying...' : 'Verify Code'}
+          </AuthSubmit>
         </div>
       </form>
 
@@ -91,9 +123,16 @@ export function OtpVerificationPage() {
             <button
               type="button"
               onClick={() => {
-                setResent(true)
-                setDigits(Array(LENGTH).fill(''))
-                inputsRef.current[0]?.focus()
+                setError('')
+                void resendOtpApi(email)
+                  .then(() => {
+                    setResent(true)
+                    setDigits(Array(LENGTH).fill(''))
+                    inputsRef.current[0]?.focus()
+                  })
+                  .catch((err) => {
+                    setError(getApiErrorMessage(err, 'Unable to resend OTP.'))
+                  })
               }}
               className="text-accent-600 font-bold hover:underline"
             >

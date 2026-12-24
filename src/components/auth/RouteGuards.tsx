@@ -14,7 +14,15 @@ export function ProtectedRoute() {
   const isAuthenticated = useAppSelector(selectIsAuthenticated)
   const location = useLocation()
 
-  if (!isAuthenticated) {
+  // Allow `/account?access_token=...&status=success` through so AccountPage
+  // can consume the magic-link redirect token and sign the user in.
+  const params = new URLSearchParams(location.search)
+  const hasMagicLinkToken =
+    location.pathname === '/account' &&
+    Boolean(params.get('access_token')) &&
+    params.get('status') === 'success'
+
+  if (!isAuthenticated && !hasMagicLinkToken) {
     return <Navigate to="/signin" replace state={{ from: location }} />
   }
 

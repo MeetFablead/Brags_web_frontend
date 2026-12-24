@@ -70,9 +70,12 @@ export async function logoutCustomer() {
 
 export interface MagicLinkRequestPayload {
   email: string
+  source?: 'web'
+  intent?: 'auto' | 'login' | 'register'
   full_name?: string
   phone?: string
   account_type?: 'shopper'
+  referral_code?: string
 }
 
 export interface MagicLinkVerifyPayload {
@@ -82,10 +85,42 @@ export interface MagicLinkVerifyPayload {
 }
 
 export async function requestMagicLinkApi(payload: MagicLinkRequestPayload) {
-  const { data } = await apiClient.post<RegisterCustomerResponse>(
-    'customer/magic-link/request',
-    payload,
-  )
+  const { data } = await apiClient.post<RegisterCustomerResponse>('customer/magic-link/request', {
+    source: 'web',
+    intent: 'auto',
+    account_type: 'shopper',
+    ...payload,
+  })
+  return data
+}
+
+export async function resendMagicLinkApi(email: string) {
+  const { data } = await apiClient.post<RegisterCustomerResponse>('customer/magic-link/resend', {
+    email,
+  })
+  return data
+}
+
+export async function requestOtpApi(payload: {
+  email: string
+  intent?: 'auto' | 'login' | 'register'
+  account_type?: 'shopper'
+}) {
+  const { data } = await apiClient.post<RegisterCustomerResponse>('customer/otp/request', {
+    intent: 'auto',
+    account_type: 'shopper',
+    ...payload,
+  })
+  return data
+}
+
+export async function resendOtpApi(email: string) {
+  const { data } = await apiClient.post<RegisterCustomerResponse>('customer/otp/resend', { email })
+  return data
+}
+
+export async function verifyOtpApi(payload: { email: string; otp: string }) {
+  const { data } = await apiClient.post<RegisterCustomerResponse>('customer/otp/verify', payload)
   return data
 }
 

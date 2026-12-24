@@ -1,10 +1,11 @@
+import { getCustomerProfile } from '@/api/profile'
 import swipeHandIcon from '@/assets/bottombarlogo.png'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ExploreShnoupSheet } from '@/components/modals/ExploreShnoupSheet'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { logoutAccount, selectAuthStatus } from '@/store/authSlice'
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { logoutAccount, selectAuthStatus, signIn } from '@/store/authSlice'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   FaArrowRightFromBracket,
   FaBasketShopping,
@@ -29,9 +30,46 @@ export function AccountPage() {
   const purchasedCount = useAppSelector((state) => state.purchased.items.length)
 
   const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const authStatus = useAppSelector(selectAuthStatus)
   const isSigningOut = authStatus === 'loading'
   const [shnoupOpen, setShnoupOpen] = useState(false)
+
+  useEffect(() => {
+    const accessToken = searchParams.get('access_token')
+    const email = searchParams.get('email') ?? ''
+    const status = searchParams.get('status')
+    if (!accessToken || status !== 'success') return
+
+    dispatch(
+      signIn({
+        name: email ? email.split('@')[0] : 'Customer',
+        email,
+        token: accessToken,
+      }),
+    )
+
+    getCustomerProfile()
+      .then((res) => {
+        const p = res.data ?? res.user
+        if (p) {
+          dispatch(
+            signIn({
+              name: p.display_name || p.full_name || p.first_name || email.split('@')[0] || 'Customer',
+              email: p.email || email,
+              token: accessToken,
+            }),
+          )
+        }
+      })
+      .catch(() => {
+        // Token from redirect is still valid even if profile refresh fails.
+      })
+      .finally(() => {
+        navigate('/account', { replace: true })
+      })
+  }, [searchParams, dispatch, navigate])
 
   const tiles = [
     {
