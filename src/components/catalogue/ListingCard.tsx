@@ -69,12 +69,38 @@ export function ListingCard({ listing, className }: ListingCardProps) {
       >
       {/* Media */}
       <div className="relative aspect-square overflow-hidden bg-slate-100">
-        <img
-          src={listing.imageUrl}
-          alt={listing.title}
-          loading="lazy"
-          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-        />
+        {listing.posterVideoUrl ? (
+          /*
+           * No still image came back for this item, so the first frame of the
+           * video stands in. `preload="metadata"` fetches only the header, and
+           * the `#t=0.1` fragment seeks past any black leading frame. The grey
+           * placeholder sits behind it, so an undecodable file (an .avi, say)
+           * degrades to the same thing it would have shown anyway.
+           */
+          <>
+            <img
+              src={listing.imageUrl}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            <video
+              src={`${listing.posterVideoUrl}#t=0.1`}
+              preload="metadata"
+              muted
+              playsInline
+              aria-label={listing.title}
+              className="relative h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            />
+          </>
+        ) : (
+          <img
+            src={listing.imageUrl}
+            alt={listing.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+          />
+        )}
 
         {listing.offer && (
           <span className="bg-navy-800 absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase">

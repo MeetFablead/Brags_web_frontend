@@ -13,7 +13,19 @@ export function ListingGallery({ gallery, title }: { gallery: GalleryItem[]; tit
     <div>
       {/* Main image */}
       <div className="relative aspect-square overflow-hidden rounded-xl bg-slate-100">
-        <img src={selected.imageUrl} alt={title} className="h-full w-full object-cover" />
+        {selected.posterVideoUrl ? (
+          // No still came back for this item; its first frame stands in.
+          <video
+            src={`${selected.posterVideoUrl}#t=0.1`}
+            preload="metadata"
+            muted
+            playsInline
+            aria-label={title}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <img src={selected.imageUrl} alt={title} className="h-full w-full object-cover" />
+        )}
 
         {selected.isVideo && (
           <button
@@ -50,12 +62,22 @@ export function ListingGallery({ gallery, title }: { gallery: GalleryItem[]; tit
                     : 'ring-1 ring-slate-200 hover:ring-slate-300',
                 )}
               >
-                <img
-                  src={item.imageUrl}
-                  alt=""
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
+                {item.posterVideoUrl ? (
+                  <video
+                    src={`${item.posterVideoUrl}#t=0.1`}
+                    preload="metadata"
+                    muted
+                    playsInline
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <img
+                    src={item.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                )}
 
                 {item.isVideo && (
                   <span className="absolute inset-0 grid place-items-center bg-black/25">

@@ -52,6 +52,19 @@ interface CatalogueState {
   categoryVideos: VideoItem[]
   categoryVideosStatus: RequestStatus
   categoryVideosError: string | null
+  /**
+   * Feed items for the full-page browsing screens — Browse and Shnoupons.
+   *
+   * Kept apart from `videos` for the same reason `categoryVideos` is: those
+   * screens ask for a much larger page than the homepage row, and writing that
+   * into the shared feed would leave the homepage rendering a carousel of
+   * fifty cards. Only one of these screens is ever on screen at a time, so
+   * they share one slot and each refetches with its own params on mount.
+   */
+  browseVideos: VideoItem[]
+  browseVideosStatus: RequestStatus
+  browseVideosError: string | null
+  browseVideosTotal: number
   /** Keyword search results for the search results page. */
   videoSearchResults: VideoItem[]
   videoSearchBrands: SearchBrand[]
@@ -101,6 +114,10 @@ const initialState: CatalogueState = {
   categoryVideos: [],
   categoryVideosStatus: 'idle',
   categoryVideosError: null,
+  browseVideos: [],
+  browseVideosStatus: 'idle',
+  browseVideosError: null,
+  browseVideosTotal: 0,
   videoSearchResults: [],
   videoSearchBrands: [],
   videoSearchQuery: '',
@@ -198,6 +215,30 @@ export const fetchVideos = createAsyncThunk<
     return res.data
   } catch (error) {
     return rejectWithValue(getApiErrorMessage(error, 'Unable to load discoveries.'))
+  }
+})
+
+/**
+ * The feed behind a full-page browsing screen.
+ *
+ * Takes the same params as `fetchVideos` but writes to its own slot, so a
+ * fifty-card Browse page cannot overwrite the homepage's twelve-card row.
+ * Callers dispatch this on mount and abort it on unmount, because the params
+ * differ per screen — there is no "already loaded" shortcut to take.
+ */
+export const fetchBrowseVideos = createAsyncThunk<
+  VideoFeedPage,
+  VideoFeedParams | undefined,
+  { rejectValue: string }
+>('catalogue/fetchBrowseVideos', async (params, { rejectWithValue, signal }) => {
+  try {
+    const res = await fetchVideoFeed(params ?? {}, signal)
+    if (res.status === 'error' || !res.data) {
+      return rejectWithValue(res.message ?? 'Unable to load listings.')
+    }
+    return res.data
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Unable to load listings.'))
   }
 })
 
@@ -429,6 +470,22 @@ const catalogueSlice = createSlice({
         state.videosStatus = 'failed'
         state.videosError = action.payload ?? 'Unable to load discoveries.'
       })
+      .addCase(fetchBrowseVideos.pending, (state) => {
+        state.browseVideosStatus = 'loading'
+        state.browseVideosError = null
+      })
+      .addCase(fetchBrowseVideos.fulfilled, (state, action) => {
+        state.browseVideosStatus = 'succeeded'
+        state.browseVideosError = null
+        state.browseVideos = action.payload.items
+        state.browseVideosTotal = action.payload.total
+      })
+      .addCase(fetchBrowseVideos.rejected, (state, action) => {
+        if (action.meta.aborted) return
+        state.browseVideosStatus = 'failed'
+        state.browseVideosError = action.payload ?? 'Unable to load listings.'
+        state.browseVideos = []
+      })
       .addCase(fetchVideoDetail.pending, (state) => {
         state.videoDetailStatus = 'loading'
         state.videoDetailError = null
@@ -545,6 +602,10 @@ export const selectVideosTotal = (state: RootState) => state.catalogue.videosTot
 export const selectVideoDetail = (state: RootState) => state.catalogue.videoDetail
 export const selectVideoDetailStatus = (state: RootState) => state.catalogue.videoDetailStatus
 export const selectVideoDetailError = (state: RootState) => state.catalogue.videoDetailError
+export const selectBrowseVideos = (state: RootState) => state.catalogue.browseVideos
+export const selectBrowseVideosStatus = (state: RootState) => state.catalogue.browseVideosStatus
+export const selectBrowseVideosError = (state: RootState) => state.catalogue.browseVideosError
+export const selectBrowseVideosTotal = (state: RootState) => state.catalogue.browseVideosTotal
 export const selectCategoryVideos = (state: RootState) => state.catalogue.categoryVideos
 export const selectCategoryVideosStatus = (state: RootState) =>
   state.catalogue.categoryVideosStatus

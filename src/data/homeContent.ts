@@ -18,9 +18,11 @@ const photo = (id: string, w = 600, h = 400) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&h=${h}&q=80`
 
 export const navLinks: { label: string; to: string }[] = [
-  { label: 'Products', to: '/browse/products' },
-  { label: 'Services', to: '/browse/services' },
-  { label: 'Experiences', to: '/browse/experiences' },
+  // Temporarily hidden — these three sections are not ready yet.
+  // Uncomment to restore them to the header navigation.
+  // { label: 'Products', to: '/browse/products' },
+  // { label: 'Services', to: '/browse/services' },
+  // { label: 'Experiences', to: '/browse/experiences' },
   { label: 'Local Businesses', to: '/businesses' },
   { label: 'Shnoupons', to: '/shnoupons' },
   { label: 'Our Story', to: '/our-story' },

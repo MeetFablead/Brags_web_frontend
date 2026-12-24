@@ -31,6 +31,69 @@ function parsePrice(raw: string): { price?: number; priceMode: PriceMode; curren
   }
 }
 
+/** A neutral placeholder so a card without media still lays out correctly. */
+export const PLACEHOLDER_IMAGE =
+  'data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><rect width="800" height="800" fill="%23e2e8f0"/></svg>',
+  )
+
+/** Containers an <img> cannot decode, whatever the server's Content-Type says. */
+const VIDEO_EXTENSIONS = /\.(avi|mp4|m4v|mov|wmv|flv|mkv|webm|ogv|3gp|mpe?g|ts)$/i
+
+/**
+ * Whether a URL can be used as an `<img src>`.
+ *
+ * ⚠ Staging sets `thumbnail_url` to the *video file itself* on video items —
+ * id 7 returns a `.avi` for both `thumbnail_url` and `images[0]` — because no
+ * poster frame is generated at upload. Pointing an `<img>` at that renders the
+ * browser's broken-image icon, so known video containers are rejected here.
+ *
+ * Only *known* video extensions are rejected, not unknown ones: plenty of
+ * valid CDN image URLs carry no extension at all.
+ */
+function isDisplayableImage(url: string | null | undefined): url is string {
+  if (typeof url !== 'string') return false
+  const trimmed = url.trim()
+  if (trimmed === '') return false
+  // Strip any query string or fragment before testing the extension.
+  const path = trimmed.split(/[?#]/)[0]
+  return !VIDEO_EXTENSIONS.test(path)
+}
+
+/**
+ * The best still image for a card: the server's thumbnail when it really is
+ * one, otherwise the first usable entry in `images`, otherwise a placeholder.
+ */
+function pickPosterImage(item: VideoItem): string {
+  if (isDisplayableImage(item.thumbnail_url)) return item.thumbnail_url
+  const usable = item.images?.find((url) => isDisplayableImage(url))
+  return usable ?? PLACEHOLDER_IMAGE
+}
+
+/**
+ * The video to draw a still from when the item has no usable image at all.
+ *
+ * Returns a URL only as a last resort: with no poster from the server, the
+ * card loads the video's metadata and shows its first frame instead of a grey
+ * rectangle. Whenever a real image exists this is `undefined`, so the common
+ * path still costs one `<img>` and no video bytes.
+ *
+ * ⚠ This only helps for containers the browser can decode. An `.avi` fails
+ * here exactly as it fails in the player, and the card falls back to the
+ * placeholder underneath.
+ */
+function pickPosterVideo(item: VideoItem): string | undefined {
+  if (pickPosterImage(item) !== PLACEHOLDER_IMAGE) return undefined
+
+  const candidate =
+    item.video_url ||
+    item.thumbnail_url ||
+    item.images?.find((url) => typeof url === 'string' && url.trim() !== '')
+
+  return candidate && candidate.trim() !== '' ? candidate : undefined
+}
+
 /**
  * Adapts a feed record to the `Listing` shape the existing cards and grids
  * render. Keeps the transport model out of the presentation components.
@@ -46,7 +109,8 @@ export function videoToListing(item: VideoItem): Listing {
     price,
     priceMode,
     currency,
-    imageUrl: item.thumbnail_url || item.images[0] || '',
+    imageUrl: pickPosterImage(item),
+    posterVideoUrl: pickPosterVideo(item),
     videoUrl: item.video_url || undefined,
     hasVideo: Boolean(item.video_url),
     source: isWebCard ? 'web-card' : 'business',
@@ -61,13 +125,6 @@ export function videoToListing(item: VideoItem): Listing {
   }
 }
 
-/** A neutral placeholder so a card without media still lays out correctly. */
-const PLACEHOLDER_IMAGE =
-  'data:image/svg+xml;charset=utf-8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800"><rect width="800" height="800" fill="%23e2e8f0"/></svg>',
-  )
-
 /**
  * Builds the gallery from the item's images, with the video — when there is
  * one — leading on its thumbnail. Always returns at least one entry, because
@@ -79,20 +136,22 @@ function buildGallery(item: VideoItem): GalleryItem[] {
   if (item.video_url) {
     gallery.push({
       id: `${item.id}-video`,
-      imageUrl: item.thumbnail_url || item.images[0] || PLACEHOLDER_IMAGE,
+      imageUrl: pickPosterImage(item),
+      posterVideoUrl: pickPosterVideo(item),
       videoUrl: item.video_url,
       isVideo: true,
     })
   }
 
-  item.images.forEach((imageUrl, index) => {
+  // The video file often appears in `images` too; it is not a gallery still.
+  item.images.filter(isDisplayableImage).forEach((imageUrl, index) => {
     gallery.push({ id: `${item.id}-image-${index}`, imageUrl })
   })
 
   if (gallery.length === 0) {
     gallery.push({
       id: `${item.id}-placeholder`,
-      imageUrl: item.thumbnail_url || PLACEHOLDER_IMAGE,
+      imageUrl: pickPosterImage(item),
     })
   }
 

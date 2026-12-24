@@ -27,6 +27,11 @@ export interface Listing {
   priceMode: PriceMode
   currency: string
   imageUrl: string
+  /**
+   * Set only when the item has no usable still image: the card draws its first
+   * frame from this video instead of showing the grey placeholder.
+   */
+  posterVideoUrl?: string
   /** Optional video stream URL when `hasVideo` is true. */
   videoUrl?: string
   /** Shows a play affordance over the thumbnail when true. */
@@ -48,6 +53,8 @@ export interface Listing {
 export interface GalleryItem {
   id: string
   imageUrl: string
+  /** Same last-resort still as `Listing.posterVideoUrl`. */
+  posterVideoUrl?: string
   /** Optional video stream URL when `isVideo` is true. */
   videoUrl?: string
   /** Renders a play affordance and marks the item as a video thumbnail. */
