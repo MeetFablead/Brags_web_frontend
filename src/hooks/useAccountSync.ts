@@ -1,11 +1,17 @@
 import { useAppDispatch, useAppSelector } from '@/store'
 import { loadBasket, mergeGuestBasket } from '@/store/basketSlice'
+import {
+  loadNotificationPreferences,
+  resetNotificationPreferences,
+} from '@/store/notificationPreferencesSlice'
+import { loadNotifications, resetNotifications } from '@/store/notificationsSlice'
 import { loadPurchasedItems } from '@/store/purchasedSlice'
 import { loadWishlist } from '@/store/wishlistSlice'
 import { useEffect, useRef } from 'react'
 
 /**
- * Pulls the account's shared Basket, Wishlist and purchase history in at sign-in.
+ * Pulls the account's shared Basket, Wishlist, purchase history and notifications
+ * in at sign-in, and clears the notification feed at sign-out.
  *
  * Mounted once in the site layout rather than on a page, because sign-in can
  * happen from the sign-in page, the OTP screen, a magic link or the guest
@@ -35,7 +41,15 @@ export function useAccountSync() {
     // The effect also reruns when the guest line count changes; only the
     // transition into a signed-in session does any work.
     const justSignedIn = signedIn && !wasSignedIn.current
+    const justSignedOut = !signedIn && wasSignedIn.current
     wasSignedIn.current = signedIn
+
+    // The feed is not persisted, but it survives in memory across a sign-out,
+    // which would leak one account's unread badge into the next session.
+    if (justSignedOut) {
+      dispatch(resetNotifications())
+      dispatch(resetNotificationPreferences())
+    }
     if (!justSignedIn) return
 
     if (guestLineCount > 0) void dispatch(mergeGuestBasket())
@@ -48,5 +62,13 @@ export function useAccountSync() {
     // Purchase history replaces whatever the guest marked locally, so the
     // account's own record is what the Purchases page and "Buy again" show.
     void dispatch(loadPurchasedItems())
+
+    // Drives the unread badge in the header, so it is loaded site-wide rather
+    // than only when the Notifications page is opened.
+    void dispatch(loadNotifications())
+
+    // Settings follow the account, so they are refreshed with everything else
+    // rather than only when the Notifications page happens to be opened.
+    void dispatch(loadNotificationPreferences())
   }, [dispatch, signedIn, guestLineCount])
 }

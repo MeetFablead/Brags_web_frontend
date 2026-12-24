@@ -52,6 +52,8 @@ function App() {
         <Route path="/privacy" element={<LegalPage />} />
         <Route path="/terms" element={<LegalPage />} />
         <Route path="/cookies" element={<LegalPage />} />
+        <Route path="/accessibility" element={<LegalPage />} />
+        <Route path="/modern-slavery" element={<LegalPage />} />
 
         {/* Public-only authentication routes (redirect signed-in users) */}
         <Route element={<PublicOnlyRoute />}>

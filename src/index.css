@@ -69,3 +69,58 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/*
+ * Legal documents arrive from the API as raw HTML with no classes of its own
+ * (see src/api/legal.ts), so the typography is applied from the wrapper.
+ */
+.legal-body > :first-child {
+  margin-top: 0;
+}
+.legal-body h1,
+.legal-body h2,
+.legal-body h3 {
+  margin: 1.75rem 0 0.5rem;
+  color: #16314a;
+  font-weight: 700;
+}
+.legal-body h1 {
+  font-size: 1.125rem;
+}
+.legal-body h2 {
+  font-size: 1rem;
+}
+.legal-body h3 {
+  font-size: 0.875rem;
+}
+.legal-body p {
+  margin: 0 0 0.75rem;
+}
+.legal-body ul,
+.legal-body ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+  list-style: revert;
+}
+.legal-body li {
+  margin-bottom: 0.25rem;
+}
+.legal-body a {
+  color: #1f66b0;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.legal-body strong {
+  color: #16314a;
+}
+.legal-body table {
+  width: 100%;
+  margin-bottom: 0.75rem;
+  border-collapse: collapse;
+}
+.legal-body th,
+.legal-body td {
+  border: 1px solid #e2e8f0;
+  padding: 0.5rem;
+  text-align: left;
+}

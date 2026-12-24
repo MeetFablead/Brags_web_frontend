@@ -6,6 +6,10 @@ import catalogueReducer from '@/store/catalogueSlice'
 import profileReducer from '@/store/profileSlice'
 import purchasedReducer from '@/store/purchasedSlice'
 import couponsReducer from '@/store/couponsSlice'
+import legalReducer from '@/store/legalSlice'
+import locationReducer from '@/store/locationSlice'
+import notificationPreferencesReducer from '@/store/notificationPreferencesSlice'
+import notificationsReducer from '@/store/notificationsSlice'
 import recentlyViewedReducer from '@/store/recentlyViewedSlice'
 import savedBusinessesReducer from '@/store/savedBusinessesSlice'
 import supportReducer from '@/store/supportSlice'
@@ -43,6 +47,12 @@ const rootReducer = combineReducers({
   basket: basketReducer,
   catalogue: catalogueReducer,
   coupons: couponsReducer,
+  legal: legalReducer,
+  location: locationReducer,
+  // Not persisted: the feed and its unread count must come from the server.
+  notifications: notificationsReducer,
+  // Not persisted either: settings follow the account, not the browser.
+  notificationPreferences: notificationPreferencesReducer,
   profile: profileReducer,
   purchased: purchasedReducer,
   recentlyViewed: recentlyViewedReducer,

@@ -3,7 +3,7 @@ import { LocationPickerSheet } from '@/components/modals/LocationPickerSheet'
 import { SearchPanel, type SearchMode } from '@/components/search/SearchPanel'
 import { useOnClickOutside } from '@/hooks/useOnClickOutside'
 import { useVoiceSearch } from '@/hooks/useVoiceSearch'
-import { ChevronDown, Heart, MapPin, Mic, Search, ShoppingBasket, User } from 'lucide-react'
+import { Bell, ChevronDown, Heart, MapPin, Mic, Search, ShoppingBasket, User } from 'lucide-react'
 import { useAppSelector } from '@/store'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -23,6 +23,8 @@ export function Header() {
   const navigate = useNavigate()
   const wishlistCount = useAppSelector((state) => state.wishlist.items.length)
   const basketCount = useAppSelector((state) => state.basket.items.length)
+  // Server-owned: zero for guests, since the feed is only fetched when signed in.
+  const unreadCount = useAppSelector((state) => state.notifications.unreadCount)
 
   const runSearch = () => {
     setPanelOpen(false)
@@ -128,6 +130,12 @@ export function Header() {
           </button>
 
           <HeaderAction to="/account" icon={User} label="Account" />
+          <HeaderAction
+            to="/notifications"
+            icon={Bell}
+            label="Alerts"
+            count={unreadCount}
+          />
           <HeaderAction to="/wishlist" icon={Heart} label="Wishlist" count={wishlistCount} />
           <HeaderAction to="/basket" icon={ShoppingBasket} label="Basket" count={basketCount} />
         </div>
