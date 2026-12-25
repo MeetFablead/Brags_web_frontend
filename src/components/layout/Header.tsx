@@ -5,6 +5,7 @@ import { useOnClickOutside } from '@/hooks/useOnClickOutside'
 import { useVoiceSearch } from '@/hooks/useVoiceSearch'
 import { Bell, ChevronDown, Heart, MapPin, Mic, Search, ShoppingBasket, User } from 'lucide-react'
 import { useAppSelector } from '@/store'
+import { selectSiteConfig } from '@/store/cmsSlice'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -21,6 +22,7 @@ export function Header() {
   useOnClickOutside(searchRef, panelOpen, closePanel)
 
   const navigate = useNavigate()
+  const siteConfig = useAppSelector(selectSiteConfig)
   const wishlistCount = useAppSelector((state) => state.wishlist.items.length)
   const basketCount = useAppSelector((state) => state.basket.items.length)
   // Server-owned: zero for guests, since the feed is only fetched when signed in.
@@ -47,7 +49,7 @@ export function Header() {
         <Link to="/" className="order-1 flex shrink-0 flex-col">
           <img src={bragsLogo} alt="Brags" className="h-5 w-auto sm:h-6" />
           <span className="text-accent-600 mt-1 hidden text-[11px] font-semibold sm:block">
-            Find anything. Anywhere.
+            {siteConfig?.tagline ?? 'Find anything. Anywhere.'}
           </span>
         </Link>
 

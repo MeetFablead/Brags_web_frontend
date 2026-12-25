@@ -1,5 +1,7 @@
 import { heroImages } from '@/data/homeContent'
 import { useVoiceSearch } from '@/hooks/useVoiceSearch'
+import { useAppSelector } from '@/store'
+import { selectHomepageContent } from '@/store/cmsSlice'
 import { ArrowRight, Mic, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -7,6 +9,8 @@ import { Link, useNavigate } from 'react-router-dom'
 export function HeroBanner() {
   const [wynQuery, setWynQuery] = useState('')
   const navigate = useNavigate()
+  const homepage = useAppSelector(selectHomepageContent)
+  const hero = homepage?.sections?.hero_banner ?? homepage?.hero
 
   const submitWyn = (text: string) => {
     const trimmed = text.trim()
@@ -44,15 +48,23 @@ export function HeroBanner() {
       {/* Copy */}
       <div className="absolute inset-y-0 left-0 flex max-w-[70%] flex-col justify-center pl-5 sm:max-w-[48%] sm:pl-8 lg:pl-10">
         <h1 className="text-[22px] leading-[1.12] font-extrabold text-white sm:text-[30px] lg:text-[38px]">
-          Find anything.
-          <br />
-          Anywhere.
+          {hero?.headline ?? hero?.h1_title ?? (
+            <>
+              Find anything.
+              <br />
+              Anywhere.
+            </>
+          )}
         </h1>
 
         <p className="mt-2.5 text-[13px] leading-snug text-white/85 lg:mt-3.5 lg:text-[15px]">
-          Products, services, experiences
-          <br />
-          and local businesses.
+          {hero?.subtitle ?? (
+            <>
+              Products, services, experiences
+              <br />
+              and local businesses.
+            </>
+          )}
         </p>
 
         <form

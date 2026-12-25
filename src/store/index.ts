@@ -2,6 +2,7 @@ import { setupApiInterceptors } from '@/api/client'
 import accountReducer from '@/store/accountSlice'
 import authReducer, { signOut } from '@/store/authSlice'
 import basketReducer from '@/store/basketSlice'
+import cmsReducer from '@/store/cmsSlice'
 import brandsReducer from '@/store/brandsSlice'
 import catalogueReducer from '@/store/catalogueSlice'
 import profileReducer from '@/store/profileSlice'
@@ -47,6 +48,7 @@ const rootReducer = combineReducers({
   account: accountReducer,
   auth: authReducer,
   basket: basketReducer,
+  cms: cmsReducer,
   // Not persisted: follower counts and is_followed must come from the server.
   brands: brandsReducer,
   catalogue: catalogueReducer,

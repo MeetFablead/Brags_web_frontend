@@ -1,8 +1,12 @@
+import { useAppSelector } from '@/store'
+import { selectHomepageContent } from '@/store/cmsSlice'
 import { ArrowRight, HeartHandshake } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 /** Homepage banner highlighting Brags' family beginnings and linking to Our Story. */
 export function OurStoryBanner() {
+  const story = useAppSelector(selectHomepageContent)?.our_story_banner
+
   return (
     <section
       aria-labelledby="our-story-banner"
@@ -14,23 +18,23 @@ export function OurStoryBanner() {
         </span>
         <div>
           <p className="text-accent-600 text-[11px] font-bold tracking-wider uppercase">
-            Our Story
+            {story?.badge ?? 'Our Story'}
           </p>
           <h2 id="our-story-banner" className="text-navy-800 mt-0.5 text-lg font-extrabold">
-            Rooted in family beginnings
+            {story?.title ?? 'Rooted in family beginnings'}
           </h2>
           <p className="mt-1 max-w-xl text-[13px] text-slate-600">
-            Discover how Brags started around a family table to connect people directly with great
-            products, services, experiences, and local businesses.
+            {story?.description ??
+              'Discover how Brags started around a family table to connect people directly with great products, services, experiences, and local businesses.'}
           </p>
         </div>
       </div>
 
       <Link
-        to="/our-story"
+        to={story?.cta_url ?? '/our-story'}
         className="bg-navy-800 hover:bg-navy-900 inline-flex shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-bold text-white transition"
       >
-        Read Our Story
+        {story?.cta_label ?? 'Read Our Story'}
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
     </section>

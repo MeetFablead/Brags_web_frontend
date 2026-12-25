@@ -1,8 +1,10 @@
 import swipeHandIcon from '@/assets/bottombarlogo.png'
 import { CategoriesMenu } from '@/components/layout/CategoriesMenu'
 import { ExploreShnoupSheet } from '@/components/modals/ExploreShnoupSheet'
-import { navLinks } from '@/data/homeContent'
+import { navLinks as defaultNavLinks } from '@/data/homeContent'
 import { useOnClickOutside } from '@/hooks/useOnClickOutside'
+import { useAppSelector } from '@/store'
+import { selectSiteConfig } from '@/store/cmsSlice'
 import { ArrowRight, ChevronDown, Menu } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { NavLink } from 'react-router-dom'
@@ -12,6 +14,8 @@ export function MainNav() {
   const [shnoupOpen, setShnoupOpen] = useState(false)
   const navRef = useRef<HTMLElement>(null)
   const closeTimerRef = useRef<number | null>(null)
+  const siteConfig = useAppSelector(selectSiteConfig)
+  const links = siteConfig?.navigation_links?.length ? siteConfig.navigation_links : defaultNavLinks
 
   const cancelClose = useCallback(() => {
     if (closeTimerRef.current !== null) {
@@ -73,7 +77,7 @@ export function MainNav() {
         </button>
 
         <ul className="no-scrollbar flex min-w-0 flex-1 items-center gap-5 overflow-x-auto lg:gap-7">
-          {navLinks.map(({ label, to }) => (
+          {links.map(({ label, to }) => (
             <li key={label}>
               <NavLink
                 to={to}

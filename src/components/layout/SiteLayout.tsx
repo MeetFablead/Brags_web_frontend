@@ -3,11 +3,18 @@ import { Footer } from '@/components/layout/Footer'
 import { Header } from '@/components/layout/Header'
 import { MainNav } from '@/components/layout/MainNav'
 import { useAccountSync } from '@/hooks/useAccountSync'
+import { useAppDispatch } from '@/store'
+import { fetchSiteConfig } from '@/store/cmsSlice'
 import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 
 export function SiteLayout() {
   const { pathname } = useLocation()
+  const dispatch = useAppDispatch()
+
+  useEffect(() => {
+    dispatch(fetchSiteConfig())
+  }, [dispatch])
 
   // Syncs the shared Basket and Wishlist, wherever sign-in happened.
   useAccountSync()

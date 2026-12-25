@@ -10,6 +10,7 @@ import { PromoBanners } from '@/components/home/PromoBanners'
 import { RegistrationPrompt } from '@/components/home/RegistrationPrompt'
 import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
+import { fetchHomepageContent } from '@/store/cmsSlice'
 import {
   fetchVideos,
   selectVideos,
@@ -30,6 +31,10 @@ const FEATURED_PER_PAGE = 12
 export function HomePage() {
   const dispatch = useAppDispatch()
   const videos = useAppSelector(selectVideos)
+
+  useEffect(() => {
+    dispatch(fetchHomepageContent())
+  }, [dispatch])
   const videosStatus = useAppSelector(selectVideosStatus)
   const videosError = useAppSelector(selectVideosError)
   const recentlyViewed = useAppSelector(selectRecentlyViewed)
