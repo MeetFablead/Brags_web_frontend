@@ -22,7 +22,10 @@ export function Header() {
 
   const navigate = useNavigate()
   const wishlistCount = useAppSelector((state) => state.wishlist.items.length)
-  const basketCount = useAppSelector((state) => state.basket.items.length)
+  // Each copy counts as its own item — the Basket lists them as separate rows.
+  const basketCount = useAppSelector((state) =>
+    state.basket.items.reduce((total, item) => total + Math.max(1, item.quantity), 0),
+  )
   // Server-owned: zero for guests, since the feed is only fetched when signed in.
   const unreadCount = useAppSelector((state) => state.notifications.unreadCount)
 
@@ -54,7 +57,7 @@ export function Header() {
         {/* Search */}
         <div
           ref={searchRef}
-          className="relative order-3 flex w-full min-w-0 basis-full justify-center md:order-2 md:w-auto md:basis-auto md:flex-1"
+          className="relative order-3 flex w-full min-w-0 basis-full justify-center md:order-2 md:w-auto md:flex-1 md:basis-auto"
         >
           <form
             role="search"
@@ -130,12 +133,7 @@ export function Header() {
           </button>
 
           <HeaderAction to="/account" icon={User} label="Account" />
-          <HeaderAction
-            to="/notifications"
-            icon={Bell}
-            label="Alerts"
-            count={unreadCount}
-          />
+          <HeaderAction to="/notifications" icon={Bell} label="Alerts" count={unreadCount} />
           <HeaderAction to="/wishlist" icon={Heart} label="Wishlist" count={wishlistCount} />
           <HeaderAction to="/basket" icon={ShoppingBasket} label="Basket" count={basketCount} />
         </div>

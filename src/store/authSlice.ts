@@ -15,6 +15,7 @@ import {
   type RegisterCustomerPayload,
 } from '@/api/auth'
 import { apiClient, getApiErrorMessage } from '@/api/client'
+import { decodeJwtPayload } from '@/lib/jwt'
 import type { RootState } from '@/store'
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 
@@ -88,9 +89,9 @@ export const registerAccount = createAsyncThunk<
     const token = res.token ?? res.access_token ?? res.data?.token ?? res.data?.access_token ?? null
     const user: AuthUser | null = rawUser
       ? {
-        name: rawUser.full_name ?? rawUser.name ?? payload.full_name,
-        email: rawUser.email ?? payload.email,
-      }
+          name: rawUser.full_name ?? rawUser.name ?? payload.full_name,
+          email: rawUser.email ?? payload.email,
+        }
       : token
         ? { name: payload.full_name, email: payload.email }
         : null
@@ -187,9 +188,17 @@ export const loginWithGoogle = createAsyncThunk<
 
     const rawUser = res.user ?? res.data?.user
     const token = res.token ?? res.access_token ?? res.data?.token ?? res.data?.access_token ?? ''
+
+    // The Google response does not always carry the account's details back.
+    // The ID token just issued to this browser holds the same claims, so it
+    // fills the gaps rather than leaving the account screen without an email.
+    const claims = 'id_token' in payload ? decodeJwtPayload(payload.id_token) : null
+    const claimString = (key: string) =>
+      typeof claims?.[key] === 'string' ? (claims[key] as string) : undefined
+
     const user: AuthUser = {
-      name: rawUser?.full_name ?? rawUser?.name ?? 'Google User',
-      email: rawUser?.email ?? '',
+      name: rawUser?.full_name ?? rawUser?.name ?? claimString('name') ?? 'Google User',
+      email: rawUser?.email ?? claimString('email') ?? '',
     }
     return { user, token }
   } catch (error) {

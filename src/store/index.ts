@@ -12,6 +12,7 @@ import notificationPreferencesReducer from '@/store/notificationPreferencesSlice
 import notificationsReducer from '@/store/notificationsSlice'
 import recentlyViewedReducer from '@/store/recentlyViewedSlice'
 import savedBusinessesReducer from '@/store/savedBusinessesSlice'
+import shnouponsReducer from '@/store/shnouponsSlice'
 import supportReducer from '@/store/supportSlice'
 import wishlistReducer from '@/store/wishlistSlice'
 import { combineReducers, configureStore } from '@reduxjs/toolkit'
@@ -57,6 +58,8 @@ const rootReducer = combineReducers({
   purchased: purchasedReducer,
   recentlyViewed: recentlyViewedReducer,
   savedBusinesses: savedBusinessesReducer,
+  // Not persisted: revealed codes and expiry dates must come from the server.
+  shnoupons: shnouponsReducer,
   support: supportReducer,
   wishlist: wishlistReducer,
 })

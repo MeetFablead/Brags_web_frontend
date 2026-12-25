@@ -256,7 +256,8 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
               })}
               className="bg-basket hover:bg-basket-hover h-11 rounded-full px-6 text-[14px] font-bold text-slate-900 transition disabled:cursor-default disabled:opacity-70"
             >
-              {adding ? 'Adding...' : inBasket ? 'Added to Basket' : 'Add to Basket'}
+              {/* Adding again puts a second copy in the Basket, not a quantity. */}
+              {adding ? 'Adding...' : inBasket ? 'Add another' : 'Add to Basket'}
             </button>
 
             <button

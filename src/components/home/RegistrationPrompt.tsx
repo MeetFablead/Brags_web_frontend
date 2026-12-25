@@ -1,6 +1,8 @@
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { FaBasketShopping, FaClockRotateLeft, FaHeart, FaTag, FaUserCheck } from 'react-icons/fa6'
+import { useAppSelector } from '@/store'
+import { selectIsAuthenticated } from '@/store/authSlice'
 
 /** Registration benefits, worded as listed in brief §05. */
 const BENEFITS = [
@@ -16,6 +18,11 @@ const BENEFITS = [
  * browse and visit external sites without one (brief §05).
  */
 export function RegistrationPrompt() {
+  const isAuthenticated = useAppSelector(selectIsAuthenticated)
+
+  // Signed-in users already have the account this section is selling.
+  if (isAuthenticated) return null
+
   return (
     <section aria-labelledby="register" className="bg-tile overflow-hidden rounded-xl">
       <div className="flex flex-col gap-6 px-6 py-7 lg:flex-row lg:items-center lg:gap-10">

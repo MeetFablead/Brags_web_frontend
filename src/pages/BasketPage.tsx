@@ -1,7 +1,6 @@
 import { BasketCountdown } from '@/components/catalogue/BasketCountdown'
 import { ItemCoupons } from '@/components/catalogue/ItemCoupons'
 import { loadCoupons } from '@/store/couponsSlice'
-import { QuantityStepper } from '@/components/catalogue/QuantityStepper'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ConfirmDialog } from '@/components/modals/ConfirmDialog'
 import { useAppDispatch, useAppSelector } from '@/store'
@@ -9,15 +8,15 @@ import {
   clearBasketError,
   clearMergeSummary,
   loadBasket,
+  removeBasketCopy,
   removeBasketLine,
+  removeCopyLocal,
   removeFromBasket,
   selectBasketError,
   selectBasketMergeSummary,
   selectBasketMerging,
   selectBasketRemovingId,
   selectBasketStatus,
-  setBasketQuantity,
-  setQuantity,
   type BasketEntry,
 } from '@/store/basketSlice'
 import { useToggleWishlist } from '@/hooks/useToggleWishlist'
@@ -30,7 +29,7 @@ import {
   selectPurchasedMarkingId,
   selectPurchasedMessage,
 } from '@/store/purchasedSlice'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   FaArrowUpRightFromSquare,
@@ -42,7 +41,8 @@ import {
   FaTrash,
 } from 'react-icons/fa6'
 
-type ConfirmAction = { type: 'remove'; id: string; title: string } | { type: 'clear' } | null
+type ConfirmAction =
+  { type: 'remove'; id: string; copy: number; title: string } | { type: 'clear' } | null
 
 export function BasketPage() {
   const items = useAppSelector((state) => state.basket.items)
@@ -98,17 +98,26 @@ export function BasketPage() {
     [dispatch, signedIn],
   )
 
-  /** Quantity changes go through the same POST, for a signed-in Basket. */
-  const changeQuantity = useCallback(
-    (listing: BasketEntry['listing'], next: number) => {
-      const videoId = Number(listing.id)
-      if (signedIn && Number.isInteger(videoId) && videoId > 0) {
-        void dispatch(setBasketQuantity({ listing, quantity: next }))
+  /**
+   * Removes one copy. Each copy is its own row, so the trash button takes away
+   * that row alone; the whole line goes only when it was the last copy.
+   */
+  const removeCopy = useCallback(
+    (entry: BasketEntry, copy: number) => {
+      const { listing, quantity } = entry
+      if (quantity <= 1) {
+        removeItem(listing.id)
         return
       }
-      dispatch(setQuantity({ id: listing.id, quantity: next }))
+
+      const videoId = Number(listing.id)
+      if (signedIn && Number.isInteger(videoId) && videoId > 0) {
+        void dispatch(removeBasketCopy({ listing, videoId, quantity: quantity - 1, copy }))
+        return
+      }
+      dispatch(removeCopyLocal({ id: listing.id, copy }))
     },
-    [dispatch, signedIn],
+    [dispatch, removeItem, signedIn],
   )
 
   /**
@@ -131,15 +140,35 @@ export function BasketPage() {
     [dispatch, signedIn, removeItem],
   )
 
-  /** When the 60 minutes run out the item moves to the Wishlist, as promised. */
+  /**
+   * One row per copy: the API holds a single line per listing with a count, but
+   * each "Add to Basket" is shown as its own item rather than as a quantity.
+   */
+  const rows = useMemo(
+    () =>
+      items.flatMap((entry) =>
+        Array.from({ length: Math.max(1, entry.quantity) }, (_, copy) => ({
+          entry,
+          copy,
+          // Each copy is timed from when it was added, so a second copy keeps
+          // its full hour even when the first is nearly out.
+          window: entry.copies?.[copy] ?? { addedAt: entry.addedAt, expiresAt: entry.expiresAt },
+        })),
+      ),
+    [items],
+  )
+
+  /**
+   * When a copy's 60 minutes run out it leaves the Basket. The listing goes to
+   * the Wishlist as promised, but only as the last copy of it goes, so the
+   * toggle is not run twice for the same listing.
+   */
   const expire = useCallback(
-    (id: string) => () => {
-      const entry = items.find((item) => item.listing.id === id)
-      if (!entry) return
-      toggleSaved(entry.listing)
-      removeItem(id)
+    (entry: BasketEntry, copy: number) => () => {
+      if (entry.quantity <= 1) toggleSaved(entry.listing)
+      removeCopy(entry, copy)
     },
-    [items, removeItem, toggleSaved],
+    [removeCopy, toggleSaved],
   )
 
   return (
@@ -151,7 +180,7 @@ export function BasketPage() {
             ? 'Merging your Basket...'
             : isLoading
               ? 'Syncing your Basket...'
-              : `${items.length} ${items.length === 1 ? 'item' : 'items'}`
+              : `${rows.length} ${rows.length === 1 ? 'item' : 'items'}`
         }
         crumbs={[{ label: 'Basket' }]}
       />
@@ -164,15 +193,14 @@ export function BasketPage() {
           <FaCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
           {mergeSummary.merged > 0 && (
             <span>
-              {mergeSummary.merged} {mergeSummary.merged === 1 ? 'item' : 'items'} from your
-              guest Basket {mergeSummary.merged === 1 ? 'was' : 'were'} added to your account.
+              {mergeSummary.merged} {mergeSummary.merged === 1 ? 'item' : 'items'} from your guest
+              Basket {mergeSummary.merged === 1 ? 'was' : 'were'} added to your account.
             </span>
           )}
           {mergeSummary.movedToWishlist > 0 && (
             <span>
-              {mergeSummary.movedToWishlist}{' '}
-              {mergeSummary.movedToWishlist === 1 ? 'item' : 'items'} had expired and{' '}
-              {mergeSummary.movedToWishlist === 1 ? 'was' : 'were'} moved to your{' '}
+              {mergeSummary.movedToWishlist} {mergeSummary.movedToWishlist === 1 ? 'item' : 'items'}{' '}
+              had expired and {mergeSummary.movedToWishlist === 1 ? 'was' : 'were'} moved to your{' '}
               <Link to="/wishlist" className="font-bold underline underline-offset-2">
                 Wishlist
               </Link>
@@ -257,110 +285,108 @@ export function BasketPage() {
           </p>
 
           <ul className="space-y-3">
-            {items.map(({ listing, quantity, addedAt, expiresAt }) => (
-              <li
-                key={listing.id}
-                className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-3"
-              >
-                <Link to={`/listing/${listing.id}`} className="shrink-0">
-                  <img
-                    src={listing.imageUrl}
-                    alt=""
-                    className="h-16 w-16 rounded-lg bg-slate-100 object-cover sm:h-20 sm:w-20"
-                  />
-                </Link>
-
-                <div className="min-w-0 flex-1">
-                  <Link
-                    to={`/listing/${listing.id}`}
-                    className="hover:text-accent-600 text-[14px] font-bold text-slate-900"
-                  >
-                    {listing.title}
+            {rows.map(({ entry, copy, window }) => {
+              const { listing } = entry
+              return (
+                <li
+                  key={`${listing.id}-${copy}`}
+                  className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-3"
+                >
+                  <Link to={`/listing/${listing.id}`} className="shrink-0">
+                    <img
+                      src={listing.imageUrl}
+                      alt=""
+                      className="h-16 w-16 rounded-lg bg-slate-100 object-cover sm:h-20 sm:w-20"
+                    />
                   </Link>
-                  <p className="mt-0.5 text-[12px] text-slate-500">{listing.businessName}</p>
-                  {listing.price !== undefined && (
-                    <p className="mt-1 text-[14px] font-extrabold text-slate-900">
-                      {new Intl.NumberFormat('en-GB', {
-                        style: 'currency',
-                        currency: listing.currency,
-                      }).format(listing.price)}
-                    </p>
-                  )}
-                  <BasketCountdown
-                    addedAt={addedAt}
-                    expiresAt={expiresAt}
-                    onExpire={expire(listing.id)}
-                  />
-                  <ItemCoupons
-                    listingId={listing.id}
-                    shnouponCode={listing.shnouponCode}
-                  />
-                </div>
 
-                <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
-                  <QuantityStepper
-                    size="sm"
-                    value={quantity}
-                    label={`Quantity for ${listing.title}`}
-                    onChange={(next) => changeQuantity(listing, next)}
-                  />
-
-                  <a
-                    href="https://example.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bg-website hover:bg-website-hover text-navy-900 flex items-center gap-2 rounded-full px-4 py-2 text-[12px] font-bold transition"
-                  >
-                    <FaArrowUpRightFromSquare className="h-3 w-3" aria-hidden="true" />
-                    View &amp; Buy
-                  </a>
-
-                  <button
-                    type="button"
-                    onClick={() => purchase(listing)}
-                    disabled={markingId === listing.id}
-                    aria-busy={markingId === listing.id}
-                    className="hover:border-accent-400 flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-700 transition disabled:opacity-60"
-                  >
-                    {markingId === listing.id ? (
-                      <FaSpinner className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <FaCheck className="h-3 w-3" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      to={`/listing/${listing.id}`}
+                      className="hover:text-accent-600 text-[14px] font-bold text-slate-900"
+                    >
+                      {listing.title}
+                    </Link>
+                    <p className="mt-0.5 text-[12px] text-slate-500">{listing.businessName}</p>
+                    {listing.price !== undefined && (
+                      <p className="mt-1 text-[14px] font-extrabold text-slate-900">
+                        {new Intl.NumberFormat('en-GB', {
+                          style: 'currency',
+                          currency: listing.currency,
+                        }).format(listing.price)}
+                      </p>
                     )}
-                    {markingId === listing.id ? 'Moving...' : 'I Purchased This'}
-                  </button>
+                    <BasketCountdown
+                      addedAt={window.addedAt}
+                      expiresAt={window.expiresAt}
+                      onExpire={expire(entry, copy)}
+                    />
+                    <ItemCoupons listingId={listing.id} shnouponCode={listing.shnouponCode} />
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      toggleSaved(listing)
-                      removeItem(listing.id)
-                    }}
-                    aria-label={`Save ${listing.title} to Wishlist`}
-                    className="hover:border-accent-400 grid h-9 w-9 place-items-center rounded-full border border-slate-300 text-slate-500 transition"
-                  >
-                    <FaHeart className="h-3 w-3" aria-hidden="true" />
-                  </button>
+                  <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
+                    <a
+                      href="https://example.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-website hover:bg-website-hover text-navy-900 flex items-center gap-2 rounded-full px-4 py-2 text-[12px] font-bold transition"
+                    >
+                      <FaArrowUpRightFromSquare className="h-3 w-3" aria-hidden="true" />
+                      View &amp; Buy
+                    </a>
 
-                  <button
-                    type="button"
-                    disabled={removingId === listing.id}
-                    onClick={() =>
-                      setConfirmAction({ type: 'remove', id: listing.id, title: listing.title })
-                    }
-                    aria-label={`Remove ${listing.title} from Basket`}
-                    aria-busy={removingId === listing.id}
-                    className="grid h-9 w-9 place-items-center rounded-full border border-slate-300 text-slate-500 transition hover:border-red-300 hover:text-red-500 disabled:cursor-default disabled:opacity-50"
-                  >
-                    {removingId === listing.id ? (
-                      <FaSpinner className="h-3 w-3 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <FaTrash className="h-3 w-3" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-              </li>
-            ))}
+                    <button
+                      type="button"
+                      onClick={() => purchase(listing)}
+                      disabled={markingId === listing.id}
+                      aria-busy={markingId === listing.id}
+                      className="hover:border-accent-400 flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-700 transition disabled:opacity-60"
+                    >
+                      {markingId === listing.id ? (
+                        <FaSpinner className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <FaCheck className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      {markingId === listing.id ? 'Moving...' : 'I Purchased This'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toggleSaved(listing)
+                        removeItem(listing.id)
+                      }}
+                      aria-label={`Save ${listing.title} to Wishlist`}
+                      className="hover:border-accent-400 grid h-9 w-9 place-items-center rounded-full border border-slate-300 text-slate-500 transition"
+                    >
+                      <FaHeart className="h-3 w-3" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={removingId === listing.id}
+                      onClick={() =>
+                        setConfirmAction({
+                          type: 'remove',
+                          id: listing.id,
+                          copy,
+                          title: listing.title,
+                        })
+                      }
+                      aria-label={`Remove ${listing.title} from Basket`}
+                      aria-busy={removingId === listing.id}
+                      className="grid h-9 w-9 place-items-center rounded-full border border-slate-300 text-slate-500 transition hover:border-red-300 hover:text-red-500 disabled:cursor-default disabled:opacity-50"
+                    >
+                      {removingId === listing.id ? (
+                        <FaSpinner className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <FaTrash className="h-3 w-3" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
           </ul>
 
           <div className="mt-5 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -383,8 +409,10 @@ export function BasketPage() {
         open={confirmAction !== null}
         onClose={() => setConfirmAction(null)}
         onConfirm={() => {
-          if (confirmAction?.type === 'remove') removeItem(confirmAction.id)
-          else if (confirmAction?.type === 'clear') {
+          if (confirmAction?.type === 'remove') {
+            const entry = items.find((item) => item.listing.id === confirmAction.id)
+            if (entry) removeCopy(entry, confirmAction.copy)
+          } else if (confirmAction?.type === 'clear') {
             // No bulk-delete endpoint yet, so each line is removed in turn.
             items.forEach((entry) => removeItem(entry.listing.id))
           }

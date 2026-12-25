@@ -1,6 +1,8 @@
 import { ArrowRight } from 'lucide-react'
 import { FaBullhorn, FaShieldHalved } from 'react-icons/fa6'
 import { Link } from 'react-router-dom'
+import { useAppSelector } from '@/store'
+import { selectIsAuthenticated } from '@/store/authSlice'
 
 const PROMOS = [
   {
@@ -20,13 +22,24 @@ const PROMOS = [
     cta: 'Create account',
     to: '/register',
     tone: 'tile',
+    guestOnly: true,
   },
 ] as const
 
 export function PromoBanners() {
+  const isAuthenticated = useAppSelector(selectIsAuthenticated)
+
+  // The sign-up promo is pointless once the user has an account.
+  const promos = isAuthenticated ? PROMOS.filter((promo) => !('guestOnly' in promo)) : PROMOS
+
+  if (promos.length === 0) return null
+
   return (
-    <section aria-label="Promotions" className="grid gap-4 lg:grid-cols-2">
-      {PROMOS.map(({ icon: Icon, eyebrow, title, body, cta, to, tone }) => {
+    <section
+      aria-label="Promotions"
+      className={`grid gap-4 ${promos.length > 1 ? 'lg:grid-cols-2' : ''}`}
+    >
+      {promos.map(({ icon: Icon, eyebrow, title, body, cta, to, tone }) => {
         const dark = tone === 'navy'
 
         return (

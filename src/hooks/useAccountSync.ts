@@ -1,5 +1,7 @@
 import { useAppDispatch, useAppSelector } from '@/store'
+import { updateUser } from '@/store/authSlice'
 import { loadBasket, mergeGuestBasket } from '@/store/basketSlice'
+import { fetchProfile } from '@/store/profileSlice'
 import {
   loadNotificationPreferences,
   resetNotificationPreferences,
@@ -70,5 +72,21 @@ export function useAccountSync() {
     // Settings follow the account, so they are refreshed with everything else
     // rather than only when the Notifications page happens to be opened.
     void dispatch(loadNotificationPreferences())
+
+    // Not every sign-in response carries the account's name and email back —
+    // Google's does not — so the profile fills in what the session is missing.
+    void dispatch(fetchProfile())
+      .unwrap()
+      .then((profile) => {
+        const name = profile.full_name ?? profile.display_name
+        const patch = {
+          ...(profile.email ? { email: profile.email } : {}),
+          ...(name ? { name } : {}),
+        }
+        if (Object.keys(patch).length > 0) dispatch(updateUser(patch))
+      })
+      .catch(() => {
+        // The session stands on what sign-in returned; nothing to recover.
+      })
   }, [dispatch, signedIn, guestLineCount])
 }

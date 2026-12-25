@@ -1,4 +1,5 @@
 import { findCouponByCode, formatCouponValue, isCouponRedeemable } from '@/api/coupons'
+import { PlatformShnoupons } from '@/components/catalogue/PlatformShnoupons'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { cn } from '@/lib/cn'
@@ -121,6 +122,9 @@ export function ShnouponsPage() {
         }
         crumbs={[{ label: 'Shnoupons' }]}
       />
+
+      {/* The platform's own offers, which are records in their own right. */}
+      <PlatformShnoupons onRequireSignIn={() => setGateOpen(true)} />
 
       {videosError && (
         <p
