@@ -12,6 +12,9 @@ import { useCallback } from 'react'
  *
  * Guests cannot add to the Basket at all (brief §05), so the caller is told to
  * open the sign-in prompt instead — `add` returns false when it did nothing.
+ *
+ * A listing is held once. Callers check `isInBasket` and offer the Basket
+ * rather than another add, so nothing here ever stacks the same item twice.
  */
 export function useAddToBasket() {
   const dispatch = useAppDispatch()
@@ -19,14 +22,14 @@ export function useAddToBasket() {
   const addingId = useAppSelector(selectBasketAddingId)
 
   const add = useCallback(
-    (listing: Listing, quantity = 1): boolean => {
+    (listing: Listing): boolean => {
       if (!signedIn) return false
 
       const videoId = Number(listing.id)
       if (Number.isInteger(videoId) && videoId > 0) {
-        void dispatch(addBasketLine({ listing, quantity }))
+        void dispatch(addBasketLine({ listing }))
       } else {
-        dispatch(addToBasket({ listing, quantity }))
+        dispatch(addToBasket({ listing }))
       }
       return true
     },

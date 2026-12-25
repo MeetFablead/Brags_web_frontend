@@ -1,7 +1,17 @@
+import { ShnouponCard, ShnouponCardSkeleton } from '@/components/catalogue/ShnouponCard'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { latestShnoupons } from '@/data/homeContent'
 import { SHNOUP_APP_SCHEME, SHNOUP_WEB_URL, openShnoup } from '@/lib/shnoup'
+import { feedToShnouponEntries } from '@/lib/shnouponEntries'
+import { useAppDispatch, useAppSelector } from '@/store'
+import { selectIsAuthenticated } from '@/store/authSlice'
+import {
+  fetchBrowseVideos,
+  selectBrowseVideos,
+  selectBrowseVideosStatus,
+} from '@/store/catalogueSlice'
+import { loadCoupons, selectCoupons } from '@/store/couponsSlice'
 import { ArrowRight } from 'lucide-react'
+import { useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
   FaArrowRightArrowLeft,
@@ -29,8 +39,36 @@ const FEATURES = [
   },
 ]
 
+/** How much of the feed to scan for offers; only a few are previewed. */
+const FEED_PER_PAGE = 100
+const PREVIEW_CARDS = 4
+
 /** Screen 8 — Explore Shnoup Switcher. */
 export function ExploreShnoupPage() {
+  const dispatch = useAppDispatch()
+  const signedIn = useAppSelector(selectIsAuthenticated)
+  const videos = useAppSelector(selectBrowseVideos)
+  const videosStatus = useAppSelector(selectBrowseVideosStatus)
+  const coupons = useAppSelector(selectCoupons)
+
+  useEffect(() => {
+    const promise = dispatch(fetchBrowseVideos({ page: 1, per_page: FEED_PER_PAGE }))
+    return () => promise.abort()
+  }, [dispatch])
+
+  useEffect(() => {
+    if (!signedIn) return
+    const promise = dispatch(loadCoupons())
+    return () => promise.abort()
+  }, [dispatch, signedIn])
+
+  const entries = useMemo(
+    () => feedToShnouponEntries(videos, coupons).slice(0, PREVIEW_CARDS),
+    [videos, coupons],
+  )
+
+  const loading = videosStatus === 'idle' || videosStatus === 'loading'
+
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
       <PageHeader
@@ -48,8 +86,7 @@ export function ExploreShnoupPage() {
         </h2>
         <p className="mt-2 max-w-xl text-[13px] text-white/75">
           Shnoup is the companion platform where the same registered businesses publish their
-          offers. Opening it uses the Shnoup app if you have it, and {SHNOUP_WEB_URL} if you do
-          not.
+          offers. Opening it uses the Shnoup app if you have it, and {SHNOUP_WEB_URL} if you do not.
         </p>
 
         <div className="mt-6 flex flex-wrap gap-3">
@@ -101,30 +138,27 @@ export function ExploreShnoupPage() {
           </Link>
         </div>
 
-        <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {latestShnoupons.map((offer) => (
-            <li
-              key={offer.id}
-              className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
-            >
-              <div className="relative">
-                <img
-                  src={offer.imageUrl}
-                  alt={offer.title}
-                  loading="lazy"
-                  className="aspect-[5/2] w-full object-cover"
-                />
-                <span className="bg-badge absolute bottom-2 left-3 rounded-full px-2.5 py-[3px] text-[10px] font-bold text-white">
-                  {offer.discount}
-                </span>
-              </div>
-              <div className="px-3 py-2.5">
-                <h3 className="truncate text-[13px] font-bold text-slate-900">{offer.title}</h3>
-                <p className="mt-0.5 text-[11px] text-slate-500">{offer.businessName}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {entries.length > 0 ? (
+          <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {entries.map((entry) => (
+              <li key={entry.listing.id}>
+                <ShnouponCard listing={entry.listing} discount={entry.discount} />
+              </li>
+            ))}
+          </ul>
+        ) : loading ? (
+          <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-busy="true">
+            {Array.from({ length: PREVIEW_CARDS }, (_, index) => (
+              <li key={index}>
+                <ShnouponCardSkeleton />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-[13px] text-slate-500">
+            No offers are running right now — new codes appear as businesses publish them.
+          </p>
+        )}
       </section>
     </div>
   )

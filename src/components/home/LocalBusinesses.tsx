@@ -1,10 +1,48 @@
 import { MobileCarousel } from '@/components/home/MobileCarousel'
 import { SectionHeading } from '@/components/home/SectionHeading'
-import { localBusinesses } from '@/data/homeContent'
+import { PLACEHOLDER_IMAGE } from '@/lib/videoListing'
+import { useAppDispatch, useAppSelector } from '@/store'
+import { selectIsAuthenticated } from '@/store/authSlice'
+import {
+  loadBrands,
+  selectBrands,
+  selectBrandsError,
+  selectBrandsStatus,
+} from '@/store/brandsSlice'
+import { useEffect } from 'react'
 import { FaLocationDot } from 'react-icons/fa6'
 import { Link } from 'react-router-dom'
 
+/** How many businesses the row shows before "View all". */
+const MAX_CARDS = 12
+
+/**
+ * Local businesses — the platform's brands.
+ *
+ * Read straight from `customer/brands`, never derived from the listings feed:
+ * a brand with no published listings, or one that falls outside the feed's
+ * first page, still belongs in this row.
+ */
 export function LocalBusinesses() {
+  const dispatch = useAppDispatch()
+  const brands = useAppSelector(selectBrands)
+  const status = useAppSelector(selectBrandsStatus)
+  const error = useAppSelector(selectBrandsError)
+  const signedIn = useAppSelector(selectIsAuthenticated)
+
+  // See BusinessesPage: the route depends on whether there is a token.
+  useEffect(() => {
+    const promise = dispatch(loadBrands({ page: 1 }))
+    return () => promise.abort()
+  }, [dispatch, signedIn])
+
+  const visible = brands.slice(0, MAX_CARDS)
+  const loading = status === 'loading' || status === 'idle'
+
+  // An empty row says nothing useful, so the section stands down entirely
+  // rather than showing a heading over nothing.
+  if (!loading && !error && visible.length === 0) return null
+
   return (
     <section aria-labelledby="local-businesses">
       <SectionHeading
@@ -14,40 +52,71 @@ export function LocalBusinesses() {
         actionTo="/businesses"
       />
 
-      <MobileCarousel label="Local businesses">
-        {localBusinesses.map((business) => (
-          <Link
-            key={business.id}
-            to={`/business/${business.id}`}
-            className="group hover:border-accent-400 flex w-40 shrink-0 flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-center transition hover:shadow-md sm:w-auto"
+      {error && (
+        <p
+          role="alert"
+          className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+        >
+          {error}{' '}
+          <button
+            type="button"
+            onClick={() => void dispatch(loadBrands({ page: 1 }))}
+            className="font-semibold underline underline-offset-2"
           >
-            <div className="ring-tile h-14 w-14 overflow-hidden rounded-full bg-slate-100 ring-2">
-              <img
-                src={business.logoUrl}
-                alt=""
-                loading="lazy"
-                className="h-full w-full object-cover"
-              />
-            </div>
+            Try again
+          </button>
+        </p>
+      )}
 
-            <div>
-              <h3 className="group-hover:text-accent-600 text-[13px] font-bold text-slate-900">
-                {business.name}
-              </h3>
-              <p className="mt-0.5 text-[11px] text-slate-500">{business.categoryLabel}</p>
-            </div>
+      {loading && visible.length === 0 ? (
+        <div className="flex gap-3" aria-busy="true">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div
+              key={index}
+              className="h-[168px] w-38 shrink-0 animate-pulse rounded-xl bg-slate-100 sm:w-auto sm:flex-1"
+            />
+          ))}
+        </div>
+      ) : (
+        <MobileCarousel label="Local businesses">
+          {visible.map((brand) => (
+            <Link
+              key={brand.brand_id}
+              to={`/business/${brand.brand_id}`}
+              className="group hover:border-accent-400 flex h-[168px] w-38 shrink-0 flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-center transition hover:shadow-md sm:w-auto"
+            >
+              <div className="ring-tile h-13 w-13 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-2">
+                <img
+                  src={brand.avatar_url || PLACEHOLDER_IMAGE}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+              </div>
 
-            <p className="flex items-center gap-1 text-[10px] text-slate-400">
-              <FaLocationDot className="h-2.5 w-2.5" aria-hidden="true" />
-              {business.location}
-            </p>
+              <div className="w-full min-w-0">
+                <h3 className="group-hover:text-accent-600 truncate text-[13px] font-bold text-slate-900">
+                  {brand.store_name}
+                </h3>
+                {/* The bio is often empty; the line is dropped rather than
+                    leaving a gap where a tagline would be. */}
+                {brand.bio?.trim() && (
+                  <p className="mt-0.5 truncate text-[11px] text-slate-500">{brand.bio}</p>
+                )}
+              </div>
 
-            <span className="bg-tile text-navy-700 rounded-full px-2 py-0.5 text-[10px] font-semibold">
-              {business.listingCount} listings
-            </span>
-          </Link>
-        ))}
-      </MobileCarousel>
+              <p className="flex items-center gap-1 text-[10.5px] text-slate-400">
+                <FaLocationDot className="h-2.5 w-2.5" aria-hidden="true" />
+                UK-Wide
+              </p>
+
+              <span className="bg-tile text-navy-800 mt-auto rounded-full px-2.5 py-[3px] text-[10px] font-semibold">
+                {brand.video_count === 1 ? '1 listing' : `${brand.video_count ?? 0} listings`}
+              </span>
+            </Link>
+          ))}
+        </MobileCarousel>
+      )}
     </section>
   )
 }

@@ -63,10 +63,7 @@ export function OurStoryPage() {
 
       <section className="mt-8 grid gap-4 md:grid-cols-3">
         {PILLARS.map(({ icon: Icon, title, description }) => (
-          <div
-            key={title}
-            className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
-          >
+          <div key={title} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <span className="bg-tile text-accent-500 mb-4 grid h-11 w-11 place-items-center rounded-xl">
               <Icon className="h-5 w-5" aria-hidden="true" />
             </span>

@@ -48,9 +48,8 @@ export interface LegalResponse {
  * callers should keep to `LEGAL_SLUGS` rather than passing user input through.
  */
 export async function fetchLegalDocument(slug: LegalSlug, signal?: AbortSignal) {
-  const { data } = await apiClient.get<LegalResponse>(
-    `brags/legal/${encodeURIComponent(slug)}`,
-    { signal },
-  )
+  const { data } = await apiClient.get<LegalResponse>(`brags/legal/${encodeURIComponent(slug)}`, {
+    signal,
+  })
   return data
 }

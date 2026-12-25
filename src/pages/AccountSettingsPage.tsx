@@ -111,7 +111,11 @@ export function AccountSettingsPage() {
           <div className="flex items-center gap-4">
             <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
               {displayAvatar ? (
-                <img src={displayAvatar} alt="Avatar preview" className="h-full w-full object-cover" />
+                <img
+                  src={displayAvatar}
+                  alt="Avatar preview"
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 <div className="text-navy-800 grid h-full w-full place-items-center text-lg font-extrabold">
                   {(displayName || displayEmail || 'B').charAt(0).toUpperCase()}

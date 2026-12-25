@@ -96,7 +96,12 @@ export function MainNav() {
           aria-haspopup="dialog"
           className="bg-navy-700 hover:bg-navy-800 flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[13px] font-semibold text-white transition sm:px-4"
         >
-          <img src={swipeHandIcon} alt="" className="h-5 w-5 shrink-0 object-contain" aria-hidden="true" />
+          <img
+            src={swipeHandIcon}
+            alt=""
+            className="h-5 w-5 shrink-0 object-contain"
+            aria-hidden="true"
+          />
           <span className="hidden sm:inline">Explore Shnoup</span>
           <ArrowRight className="hidden h-4 w-4 sm:block" aria-hidden="true" />
         </button>

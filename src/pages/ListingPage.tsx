@@ -42,10 +42,7 @@ export function ListingPage() {
   // While moving between listings the store still holds the previous one.
   const current = detail !== null && String(detail.id) === id ? detail : null
 
-  const listing = useMemo(
-    () => (current ? videoToListingDetail(current) : null),
-    [current],
-  )
+  const listing = useMemo(() => (current ? videoToListingDetail(current) : null), [current])
 
   const isLoading = numericId !== null && status === 'loading' && listing === null
   const failed = numericId !== null && status === 'failed' && listing === null

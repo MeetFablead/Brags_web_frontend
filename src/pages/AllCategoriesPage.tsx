@@ -41,9 +41,7 @@ export function AllCategoriesPage() {
                       {name}
                     </Link>
                   </h2>
-                  <p className="text-[11px] text-slate-500">
-                    {subcategories.length} subcategories
-                  </p>
+                  <p className="text-[11px] text-slate-500">{subcategories.length} subcategories</p>
                 </div>
               </div>
 

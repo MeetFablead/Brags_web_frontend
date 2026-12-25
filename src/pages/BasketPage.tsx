@@ -8,9 +8,7 @@ import {
   clearBasketError,
   clearMergeSummary,
   loadBasket,
-  removeBasketCopy,
   removeBasketLine,
-  removeCopyLocal,
   removeFromBasket,
   selectBasketError,
   selectBasketMergeSummary,
@@ -29,7 +27,7 @@ import {
   selectPurchasedMarkingId,
   selectPurchasedMessage,
 } from '@/store/purchasedSlice'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   FaArrowUpRightFromSquare,
@@ -41,8 +39,7 @@ import {
   FaTrash,
 } from 'react-icons/fa6'
 
-type ConfirmAction =
-  { type: 'remove'; id: string; copy: number; title: string } | { type: 'clear' } | null
+type ConfirmAction = { type: 'remove'; id: string; title: string } | { type: 'clear' } | null
 
 export function BasketPage() {
   const items = useAppSelector((state) => state.basket.items)
@@ -99,28 +96,6 @@ export function BasketPage() {
   )
 
   /**
-   * Removes one copy. Each copy is its own row, so the trash button takes away
-   * that row alone; the whole line goes only when it was the last copy.
-   */
-  const removeCopy = useCallback(
-    (entry: BasketEntry, copy: number) => {
-      const { listing, quantity } = entry
-      if (quantity <= 1) {
-        removeItem(listing.id)
-        return
-      }
-
-      const videoId = Number(listing.id)
-      if (signedIn && Number.isInteger(videoId) && videoId > 0) {
-        void dispatch(removeBasketCopy({ listing, videoId, quantity: quantity - 1, copy }))
-        return
-      }
-      dispatch(removeCopyLocal({ id: listing.id, copy }))
-    },
-    [dispatch, removeItem, signedIn],
-  )
-
-  /**
    * "I Purchased This" moves the line into My SHNOUPs.
    *
    * For a signed-in user the server performs the move, so no Basket delete is
@@ -140,35 +115,13 @@ export function BasketPage() {
     [dispatch, signedIn, removeItem],
   )
 
-  /**
-   * One row per copy: the API holds a single line per listing with a count, but
-   * each "Add to Basket" is shown as its own item rather than as a quantity.
-   */
-  const rows = useMemo(
-    () =>
-      items.flatMap((entry) =>
-        Array.from({ length: Math.max(1, entry.quantity) }, (_, copy) => ({
-          entry,
-          copy,
-          // Each copy is timed from when it was added, so a second copy keeps
-          // its full hour even when the first is nearly out.
-          window: entry.copies?.[copy] ?? { addedAt: entry.addedAt, expiresAt: entry.expiresAt },
-        })),
-      ),
-    [items],
-  )
-
-  /**
-   * When a copy's 60 minutes run out it leaves the Basket. The listing goes to
-   * the Wishlist as promised, but only as the last copy of it goes, so the
-   * toggle is not run twice for the same listing.
-   */
+  /** When the 60 minutes run out the item moves to the Wishlist, as promised. */
   const expire = useCallback(
-    (entry: BasketEntry, copy: number) => () => {
-      if (entry.quantity <= 1) toggleSaved(entry.listing)
-      removeCopy(entry, copy)
+    (entry: BasketEntry) => () => {
+      toggleSaved(entry.listing)
+      removeItem(entry.listing.id)
     },
-    [removeCopy, toggleSaved],
+    [removeItem, toggleSaved],
   )
 
   return (
@@ -180,7 +133,7 @@ export function BasketPage() {
             ? 'Merging your Basket...'
             : isLoading
               ? 'Syncing your Basket...'
-              : `${rows.length} ${rows.length === 1 ? 'item' : 'items'}`
+              : `${items.length} ${items.length === 1 ? 'item' : 'items'}`
         }
         crumbs={[{ label: 'Basket' }]}
       />
@@ -285,11 +238,11 @@ export function BasketPage() {
           </p>
 
           <ul className="space-y-3">
-            {rows.map(({ entry, copy, window }) => {
+            {items.map((entry) => {
               const { listing } = entry
               return (
                 <li
-                  key={`${listing.id}-${copy}`}
+                  key={listing.id}
                   className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-3"
                 >
                   <Link to={`/listing/${listing.id}`} className="shrink-0">
@@ -307,7 +260,18 @@ export function BasketPage() {
                     >
                       {listing.title}
                     </Link>
-                    <p className="mt-0.5 text-[12px] text-slate-500">{listing.businessName}</p>
+                    <p className="mt-0.5 text-[12px] text-slate-500">
+                      {listing.businessId ? (
+                        <Link
+                          to={`/business/${listing.businessId}`}
+                          className="hover:text-accent-600 font-medium hover:underline"
+                        >
+                          {listing.businessName}
+                        </Link>
+                      ) : (
+                        listing.businessName
+                      )}
+                    </p>
                     {listing.price !== undefined && (
                       <p className="mt-1 text-[14px] font-extrabold text-slate-900">
                         {new Intl.NumberFormat('en-GB', {
@@ -317,9 +281,9 @@ export function BasketPage() {
                       </p>
                     )}
                     <BasketCountdown
-                      addedAt={window.addedAt}
-                      expiresAt={window.expiresAt}
-                      onExpire={expire(entry, copy)}
+                      addedAt={entry.addedAt}
+                      expiresAt={entry.expiresAt}
+                      onExpire={expire(entry)}
                     />
                     <ItemCoupons listingId={listing.id} shnouponCode={listing.shnouponCode} />
                   </div>
@@ -369,7 +333,6 @@ export function BasketPage() {
                         setConfirmAction({
                           type: 'remove',
                           id: listing.id,
-                          copy,
                           title: listing.title,
                         })
                       }
@@ -410,8 +373,7 @@ export function BasketPage() {
         onClose={() => setConfirmAction(null)}
         onConfirm={() => {
           if (confirmAction?.type === 'remove') {
-            const entry = items.find((item) => item.listing.id === confirmAction.id)
-            if (entry) removeCopy(entry, confirmAction.copy)
+            removeItem(confirmAction.id)
           } else if (confirmAction?.type === 'clear') {
             // No bulk-delete endpoint yet, so each line is removed in turn.
             items.forEach((entry) => removeItem(entry.listing.id))

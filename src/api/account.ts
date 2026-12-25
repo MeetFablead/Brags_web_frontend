@@ -11,9 +11,6 @@ export interface ChangePasswordResponse {
 }
 
 export async function changePassword(payload: ChangePasswordPayload) {
-  const { data } = await apiClient.post<ChangePasswordResponse>(
-    'customer/change-password',
-    payload,
-  )
+  const { data } = await apiClient.post<ChangePasswordResponse>('customer/change-password', payload)
   return data
 }

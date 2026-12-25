@@ -1,6 +1,10 @@
+import { getApiErrorMessage } from '@/api/client'
+import { reportBrand, reportVideo } from '@/api/brands'
 import { Modal } from '@/components/modals/Modal'
+import { useAppSelector } from '@/store'
 import { useState } from 'react'
-import { FaCheck, FaFlag } from 'react-icons/fa6'
+import { Link } from 'react-router-dom'
+import { FaCheck, FaFlag, FaSpinner } from 'react-icons/fa6'
 
 const REASONS = [
   'Inaccurate or misleading information',
@@ -11,23 +15,59 @@ const REASONS = [
   'Something else',
 ]
 
+/** What is being reported: a seller's storefront, or one listing. */
+export type ReportTarget = { kind: 'brand' | 'listing'; id: string }
+
 interface ReportContentSheetProps {
   open: boolean
   onClose: () => void
   /** What is being reported, e.g. "Wireless Headphones". */
   subject: string
+  target: ReportTarget
 }
 
 /** Shared "Report Content Sheet" modal, used by listings and business profiles. */
-export function ReportContentSheet({ open, onClose, subject }: ReportContentSheetProps) {
+export function ReportContentSheet(props: ReportContentSheetProps) {
   // Remounting on each open resets the form without an effect.
-  return <ReportSheetBody key={String(open)} open={open} onClose={onClose} subject={subject} />
+  return <ReportSheetBody key={String(props.open)} {...props} />
 }
 
-function ReportSheetBody({ open, onClose, subject }: ReportContentSheetProps) {
+function ReportSheetBody({ open, onClose, subject, target }: ReportContentSheetProps) {
+  const signedIn = useAppSelector((state) => state.auth.user !== null)
+
   const [reason, setReason] = useState('')
   const [detail, setDetail] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
   const [sent, setSent] = useState(false)
+
+  const send = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!reason || submitting) return
+    setError(null)
+    setSubmitting(true)
+
+    // `details` is always sent, as "" when the box was left blank.
+    const payload = { reason: reason.trim(), details: detail.trim() }
+
+    try {
+      const res =
+        target.kind === 'brand'
+          ? await reportBrand(target.id, payload)
+          : await reportVideo(target.id, payload)
+
+      // A 200 can still carry status: 'error'.
+      if (res?.status === 'error') {
+        setError(res.message ?? 'Could not submit report. Please try again.')
+        return
+      }
+      setSent(true)
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not submit report. Please try again.'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <Modal open={open} onClose={onClose} title="Report content" variant="sheet">
@@ -36,7 +76,9 @@ function ReportSheetBody({ open, onClose, subject }: ReportContentSheetProps) {
           <span className="text-accent-500 bg-tile mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full">
             <FaCheck className="h-5 w-5" aria-hidden="true" />
           </span>
-          <h3 className="text-[14px] font-bold text-slate-900">Thanks — report received</h3>
+          <h3 className="text-[14px] font-bold text-slate-900">
+            Report submitted. Thank you for helping keep Brags safe.
+          </h3>
           <p className="mt-1 text-[12px] text-slate-500">
             Our moderation team reviews every report. We will not share your details with the
             business.
@@ -50,18 +92,13 @@ function ReportSheetBody({ open, onClose, subject }: ReportContentSheetProps) {
           </button>
         </div>
       ) : (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            setSent(true)
-          }}
-        >
+        <form onSubmit={send}>
           <p className="bg-tile text-navy-800 flex items-start gap-2 rounded-lg px-3.5 py-2.5 text-[12px] font-medium">
             <FaFlag className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
             Reporting <strong className="font-bold">{subject}</strong>
           </p>
 
-          <fieldset className="mt-4">
+          <fieldset className="mt-4" disabled={submitting}>
             <legend className="text-[13px] font-bold text-slate-900">
               Why are you reporting this?
             </legend>
@@ -94,9 +131,32 @@ function ReportSheetBody({ open, onClose, subject }: ReportContentSheetProps) {
               value={detail}
               onChange={(e) => setDetail(e.target.value)}
               rows={3}
-              className="focus:border-accent-500 mt-1.5 w-full resize-none rounded-lg border border-slate-300 p-3 text-[13px] outline-none"
+              disabled={submitting}
+              className="focus:border-accent-500 mt-1.5 w-full resize-none rounded-lg border border-slate-300 p-3 text-[13px] outline-none disabled:bg-slate-50"
             />
           </label>
+
+          {error && (
+            <p
+              role="alert"
+              className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+            >
+              {error}
+            </p>
+          )}
+
+          {/* A report is raised against the account that files it, so it needs
+              one. A guest is sent to sign in rather than losing what they typed
+              to a 401. */}
+          {!signedIn && (
+            <p className="bg-tile text-navy-800 mt-3 rounded-lg px-3 py-2 text-[12px] font-medium">
+              Please{' '}
+              <Link to="/signin" className="font-bold underline underline-offset-2">
+                sign in
+              </Link>{' '}
+              to send a report, so we can keep you updated on it.
+            </p>
+          )}
 
           <div className="mt-5 flex gap-3 border-t border-slate-200 pt-4">
             <button
@@ -108,9 +168,12 @@ function ReportSheetBody({ open, onClose, subject }: ReportContentSheetProps) {
             </button>
             <button
               type="submit"
-              className="flex-1 rounded-full bg-red-600 py-2.5 text-[13px] font-bold text-white transition hover:bg-red-700"
+              disabled={submitting || !signedIn}
+              aria-busy={submitting}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-red-600 py-2.5 text-[13px] font-bold text-white transition hover:bg-red-700 disabled:cursor-default disabled:opacity-60"
             >
-              Submit report
+              {submitting && <FaSpinner className="h-3 w-3 animate-spin" aria-hidden="true" />}
+              {submitting ? 'Sending...' : 'Submit report'}
             </button>
           </div>
         </form>

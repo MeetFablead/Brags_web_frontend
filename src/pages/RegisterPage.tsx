@@ -108,7 +108,11 @@ export function RegisterPage() {
         </>
       }
     >
-      <div role="tablist" aria-label="Registration method" className="bg-tile grid grid-cols-2 rounded-full p-1">
+      <div
+        role="tablist"
+        aria-label="Registration method"
+        className="bg-tile grid grid-cols-2 rounded-full p-1"
+      >
         {(
           [
             { id: 'magic-link', label: 'Magic Link' },

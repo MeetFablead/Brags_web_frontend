@@ -1,0 +1,276 @@
+import { apiClient } from '@/api/client'
+
+/**
+ * Brands (a.k.a. Local Businesses).
+ *
+ * ⚠ A brand is not a seller. One seller can publish under several brands, so
+ * `brand_id` addresses the storefront and the seller behind it is fetched
+ * separately with {@link fetchBrandSeller}. The home row shows brands; the
+ * listing-detail and profile pages label the publisher as the seller.
+ */
+export interface Brand {
+  brand_id: number
+  store_name: string
+  avatar_url: string
+  follower_count: number
+  /** How many listings the brand has published — the count shown on the card. */
+  video_count: number
+  bio: string
+  is_followed: boolean
+  /** "2026-12-25 10:54:23" — a space, not an ISO "T". */
+  date_created: string
+  brand_post_id: number
+}
+
+export interface BrandsPage {
+  items: Brand[]
+  total: number
+  pages: number
+  current_page: number
+}
+
+export interface BrandsResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+  /** Tolerated shapes: `{ items }`, `{ brands }`, or a bare array. */
+  data?: Partial<BrandsPage> & { brands?: unknown[] }
+}
+
+export interface BrandsParams {
+  page?: number
+  per_page?: number
+}
+
+/**
+ * Which brand list to read.
+ *
+ * `customer` (`customer/brands`) personalises `is_followed` for the signed-in
+ * customer. `public` (`brands`) is the whole catalogue and needs no token.
+ * Both return the identical envelope and the identical five rows when called
+ * unauthenticated (verified), so they are interchangeable for a guest.
+ */
+export type BrandsScope = 'public' | 'customer'
+
+/**
+ * Lists the platform's brands.
+ *
+ * Supported methods on both routes: `GET, HEAD` (verified; despite being
+ * requested as PUT, every other verb returns 405).
+ *
+ * ⚠ `customer/brands` reportedly returns only one brand when a customer token
+ * is sent, while the public `brands` route always returns the full catalogue.
+ * That is why the scope is selectable and why the thunk falls back to `public`
+ * when the customer route returns fewer rows than its own `total` claims.
+ */
+export async function fetchBrands(
+  params: BrandsParams = {},
+  signal?: AbortSignal,
+  scope: BrandsScope = 'customer',
+) {
+  const path = scope === 'public' ? 'brands' : 'customer/brands'
+  const { data } = await apiClient.get<BrandsResponse>(path, { params, signal })
+  return data
+}
+
+/** The public catalogue, for guests and as the fallback described above. */
+export async function fetchPublicBrands(params: BrandsParams = {}, signal?: AbortSignal) {
+  return fetchBrands(params, signal, 'public')
+}
+
+/**
+ * Whether a response is missing rows its own `total` says exist.
+ *
+ * Used to detect the truncation described on {@link fetchBrands}: a first page
+ * holding fewer brands than `total`, with no further pages to fetch them from.
+ */
+export function isTruncatedBrandsPage(res: BrandsResponse | undefined): boolean {
+  const data = res?.data
+  if (!data || Array.isArray(data)) return false
+  const { total, pages } = data
+  if (typeof total !== 'number' || total <= 0) return false
+  // More pages available is ordinary pagination, not truncation.
+  if (typeof pages === 'number' && pages > 1) return false
+  return brandsFrom(res).length < total
+}
+
+/**
+ * Reads the brand list out of whichever key the API used.
+ *
+ * The shape is not settled — `data.items` is what staging returns, but
+ * `data.brands` and a bare `data` array are both tolerated rather than
+ * rendering an empty row if the backend changes its mind.
+ */
+export function brandsFrom(res: BrandsResponse | undefined): Brand[] {
+  const data = res?.data
+  if (Array.isArray(data)) return data as Brand[]
+  if (Array.isArray(data?.items)) return data.items
+  if (Array.isArray(data?.brands)) return data.brands as Brand[]
+  return []
+}
+
+/** `current_page < pages`, defaulting to "no more" when either is missing. */
+export function hasMoreBrands(res: BrandsResponse | undefined): boolean {
+  const data = res?.data
+  if (!data || Array.isArray(data)) return false
+  const page = data.current_page
+  const pages = data.pages
+  return typeof page === 'number' && typeof pages === 'number' && page < pages
+}
+
+/**
+ * The seller behind a brand.
+ *
+ * ⚠ Shape not yet verified against staging, so every field is optional and the
+ * caller falls back to the brand's own name. This is the only route that can
+ * give a seller a display name — the listings feed carries `seller_id` and an
+ * avatar but no name.
+ */
+export interface BrandSeller {
+  seller_id?: number
+  name?: string
+  seller_name?: string
+  display_name?: string
+  store_name?: string
+  avatar_url?: string
+  bio?: string
+  is_verified?: boolean
+  follower_count?: number
+  listing_count?: number
+  video_count?: number
+  shnoupon_count?: number
+  /** The other storefronts this seller publishes under. */
+  brands?: { brand_id?: number; store_name?: string; name?: string }[]
+}
+
+export interface BrandSellerResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+  data?: BrandSeller
+}
+
+/** The seller publishing a brand, for the profile header. */
+export async function fetchBrandSeller(brandId: string | number, signal?: AbortSignal) {
+  const { data } = await apiClient.get<BrandSellerResponse>(
+    `customer/brands/${encodeURIComponent(String(brandId))}/seller`,
+    { signal },
+  )
+  return data
+}
+
+/** The seller's display name, whichever key carries it. */
+export function sellerDisplayName(seller: BrandSeller | undefined): string | undefined {
+  const name =
+    seller?.name ?? seller?.seller_name ?? seller?.display_name ?? seller?.store_name ?? undefined
+  const trimmed = name?.trim()
+  return trimmed ? trimmed : undefined
+}
+
+/** One option in the "Report a Seller" dropdown. */
+export interface SellerOption {
+  id: string
+  name: string
+}
+
+export interface SellersListResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+  /** Tolerated shapes: `{ sellers }`, `{ items }`, or a bare array. */
+  data?: unknown
+}
+
+/** Lists sellers for the report dropdown. Requires a bearer token. */
+export async function fetchSellersList(signal?: AbortSignal) {
+  const { data } = await apiClient.get<SellersListResponse>('customer/sellers/list', { signal })
+  return data
+}
+
+function readString(raw: Record<string, unknown>, keys: string[]): string {
+  for (const key of keys) {
+    const value = raw[key]
+    if (typeof value === 'string' && value.trim()) return value.trim()
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  }
+  return ''
+}
+
+/**
+ * Normalises the sellers list into dropdown options.
+ *
+ * The API returns duplicate display names (several "Seller User" rows), so
+ * options are deduplicated by id *and* by lower-cased name — otherwise the
+ * dropdown shows the same name repeatedly with no way to tell them apart.
+ * Entries missing either an id or a name are dropped: neither can be reported.
+ */
+export function sellerOptionsFrom(res: SellersListResponse | undefined): SellerOption[] {
+  const data = res?.data
+  const rows = Array.isArray(data)
+    ? data
+    : Array.isArray((data as { sellers?: unknown[] })?.sellers)
+      ? (data as { sellers: unknown[] }).sellers
+      : Array.isArray((data as { items?: unknown[] })?.items)
+        ? (data as { items: unknown[] }).items
+        : []
+
+  const options: SellerOption[] = []
+  const seenIds = new Set<string>()
+  const seenNames = new Set<string>()
+
+  for (const row of rows) {
+    if (typeof row !== 'object' || row === null) continue
+    const raw = row as Record<string, unknown>
+    const id = readString(raw, ['brand_id', 'seller_id', 'id'])
+    const name = readString(raw, ['store_name', 'brand_name', 'seller_name', 'name'])
+    if (!id || !name) continue
+
+    const nameKey = name.toLowerCase()
+    if (seenIds.has(id) || seenNames.has(nameKey)) continue
+    seenIds.add(id)
+    seenNames.add(nameKey)
+    options.push({ id, name })
+  }
+
+  return options
+}
+
+export interface ReportPayload {
+  reason: string
+  /** Sent as "" when the customer left the comments box blank. */
+  details: string
+}
+
+export interface ReportResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+}
+
+/** Reports a seller, addressed by brand id. Requires a bearer token. */
+export async function reportBrand(
+  brandId: string | number,
+  payload: ReportPayload,
+  signal?: AbortSignal,
+) {
+  const { data } = await apiClient.post<ReportResponse>(
+    `customer/brands/${encodeURIComponent(String(brandId))}/report`,
+    payload,
+    { signal },
+  )
+  return data
+}
+
+/** Reports a single listing. Same body as {@link reportBrand}. */
+export async function reportVideo(
+  videoId: string | number,
+  payload: ReportPayload,
+  signal?: AbortSignal,
+) {
+  const { data } = await apiClient.post<ReportResponse>(
+    `customer/videos/${encodeURIComponent(String(videoId))}/report`,
+    payload,
+    { signal },
+  )
+  return data
+}

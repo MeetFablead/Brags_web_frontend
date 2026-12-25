@@ -7,6 +7,7 @@ import { BasketPage } from '@/pages/BasketPage'
 import { BrowsePage } from '@/pages/BrowsePage'
 import { BusinessProfilePage } from '@/pages/BusinessProfilePage'
 import { BusinessesPage } from '@/pages/BusinessesPage'
+import { ReportSellerPage } from '@/pages/ReportSellerPage'
 import { CategoryPage } from '@/pages/CategoryPage'
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage'
 import { DeleteAccountPage } from '@/pages/DeleteAccountPage'
@@ -42,6 +43,9 @@ function App() {
         <Route path="/category/:slug" element={<CategoryPage />} />
         <Route path="/browse/:type" element={<BrowsePage />} />
         <Route path="/businesses" element={<BusinessesPage />} />
+        {/* The app names this route /local-businesses; both reach the same page. */}
+        <Route path="/local-businesses" element={<BusinessesPage />} />
+        <Route path="/report-seller" element={<ReportSellerPage />} />
         <Route path="/business/:id" element={<BusinessProfilePage />} />
         <Route path="/shnoupons" element={<ShnouponsPage />} />
         <Route path="/explore-shnoup" element={<ExploreShnoupPage />} />

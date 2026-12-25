@@ -108,23 +108,22 @@ export const fetchSupportCases = createAsyncThunk<SupportCase[], void, { rejectV
   },
 )
 
-export const fetchSupportCaseById = createAsyncThunk<
-  SupportCase,
-  string,
-  { rejectValue: string }
->('support/fetchCaseById', async (id, { rejectWithValue }) => {
-  try {
-    const res = await getSupportCase(id)
-    if (res.success === false || res.status === 'error') {
-      return rejectWithValue(res.message ?? 'Unable to load support case.')
+export const fetchSupportCaseById = createAsyncThunk<SupportCase, string, { rejectValue: string }>(
+  'support/fetchCaseById',
+  async (id, { rejectWithValue }) => {
+    try {
+      const res = await getSupportCase(id)
+      if (res.success === false || res.status === 'error') {
+        return rejectWithValue(res.message ?? 'Unable to load support case.')
+      }
+      const item = res.data ?? res.case
+      if (!item) return rejectWithValue('Support case not found.')
+      return item
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Unable to load support case.'))
     }
-    const item = res.data ?? res.case
-    if (!item) return rejectWithValue('Support case not found.')
-    return item
-  } catch (error) {
-    return rejectWithValue(getApiErrorMessage(error, 'Unable to load support case.'))
-  }
-})
+  },
+)
 
 export const submitSupportCase = createAsyncThunk<
   SupportCase | null,

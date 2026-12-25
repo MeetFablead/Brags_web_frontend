@@ -125,10 +125,7 @@ export interface RemoveBasketItemResponse {
  * Removes one line from the Basket. The payload travels in the request body,
  * which DELETE takes under `data` in Axios — not as a second argument.
  */
-export async function removeBasketItem(
-  payload: RemoveBasketItemPayload,
-  signal?: AbortSignal,
-) {
+export async function removeBasketItem(payload: RemoveBasketItemPayload, signal?: AbortSignal) {
   const { data } = await apiClient.delete<RemoveBasketItemResponse>('customer/basket', {
     data: payload,
     signal,
@@ -165,10 +162,8 @@ export const BRAGS_PLATFORM_NAME = 'brags'
  * returns the merged Basket in full. Requires a bearer token.
  */
 export async function mergeBasket(payload: MergeBasketPayload, signal?: AbortSignal) {
-  const { data } = await apiClient.post<MergeBasketResponse>(
-    'customer/basket/merge',
-    payload,
-    { signal },
-  )
+  const { data } = await apiClient.post<MergeBasketResponse>('customer/basket/merge', payload, {
+    signal,
+  })
   return data
 }

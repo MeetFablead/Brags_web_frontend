@@ -116,10 +116,7 @@ export function SearchResultsPage() {
 
   // Registered business content and AI-discovered web cards are kept apart so
   // the two stay visually distinguishable (brief §05).
-  const businessResults = useMemo(
-    () => registered.map(videoToListing),
-    [registered],
-  )
+  const businessResults = useMemo(() => registered.map(videoToListing), [registered])
   const externalResults = useMemo(
     // The brief caps external recommendations at three, and Classic Search
     // covers registered content only.
@@ -135,9 +132,7 @@ export function SearchResultsPage() {
     <div className="mx-auto w-full max-w-[1280px] px-4 pt-4 pb-10">
       <PageHeader
         title={query ? `Results for “${query}”` : 'Search'}
-        subtitle={
-          isSearching ? 'Searching...' : `${total} ${total === 1 ? 'result' : 'results'}`
-        }
+        subtitle={isSearching ? 'Searching...' : `${total} ${total === 1 ? 'result' : 'results'}`}
         crumbs={[{ label: 'Search' }]}
       />
 
@@ -163,7 +158,11 @@ export function SearchResultsPage() {
       )}
 
       {/* AI / Classic toggle */}
-      <div role="tablist" aria-label="Search mode" className="bg-tile mb-3 grid w-full max-w-sm grid-cols-2 rounded-full p-1">
+      <div
+        role="tablist"
+        aria-label="Search mode"
+        className="bg-tile mb-3 grid w-full max-w-sm grid-cols-2 rounded-full p-1"
+      >
         {(
           [
             { id: 'ai', label: 'AI Search', icon: FaWandMagicSparkles },
@@ -347,10 +346,7 @@ function describeFilters(filters: SearchFilters) {
   const chips: {
     key: string
     label: string
-    clear: (
-      current: SearchFilters,
-      set: (next: SearchFilters) => void,
-    ) => () => void
+    clear: (current: SearchFilters, set: (next: SearchFilters) => void) => () => void
   }[] = []
 
   if (filters.category !== emptyFilters.category) {

@@ -58,8 +58,7 @@ export function WishlistPage() {
     const q = query.trim().toLowerCase()
     const list = q
       ? items.filter(
-          (i) =>
-            i.title.toLowerCase().includes(q) || i.businessName.toLowerCase().includes(q),
+          (i) => i.title.toLowerCase().includes(q) || i.businessName.toLowerCase().includes(q),
         )
       : [...items]
     if (sort === 'az') list.sort((a, b) => a.title.localeCompare(b.title))
@@ -71,8 +70,7 @@ export function WishlistPage() {
     const q = query.trim().toLowerCase()
     const list = q
       ? businesses.filter(
-          (b) =>
-            b.name.toLowerCase().includes(q) || b.categoryLabel.toLowerCase().includes(q),
+          (b) => b.name.toLowerCase().includes(q) || b.categoryLabel.toLowerCase().includes(q),
         )
       : [...businesses]
     if (sort === 'az') list.sort((a, b) => a.name.localeCompare(b.name))
@@ -312,11 +310,12 @@ export function WishlistPage() {
           if (confirmRemoval?.type === 'item') {
             const entry = items.find((i) => i.id === confirmRemoval.id)
             if (entry) unsave(entry)
-          }
-          else if (confirmRemoval?.type === 'business')
+          } else if (confirmRemoval?.type === 'business')
             dispatch(removeSavedBusiness(confirmRemoval.id))
         }}
-        title={confirmRemoval?.type === 'business' ? 'Remove saved business?' : 'Remove saved item?'}
+        title={
+          confirmRemoval?.type === 'business' ? 'Remove saved business?' : 'Remove saved item?'
+        }
         message={
           confirmRemoval?.type === 'business'
             ? `Are you sure you want to remove "${confirmRemoval.label}" from your saved businesses?`

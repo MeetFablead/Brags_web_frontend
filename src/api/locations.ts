@@ -41,10 +41,7 @@ export type ResolveLocationParams = { postcode: string } | { lat: number; lng: n
  * treat a `success` as confirmation that the user typed a real postcode.
  * Show the returned `display_name` back to them so a wrong match is visible.
  */
-export async function resolveLocation(
-  params: ResolveLocationParams,
-  signal?: AbortSignal,
-) {
+export async function resolveLocation(params: ResolveLocationParams, signal?: AbortSignal) {
   const { data } = await apiClient.get<LocationsResolveResponse>('locations/resolve', {
     params,
     signal,

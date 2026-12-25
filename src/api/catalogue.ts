@@ -305,13 +305,8 @@ export interface SearchSuggestionsResponse {
  * **one** row per group rather than a 400. `sanitiseLimit` drops those so the
  * param is omitted and the server default applies.
  */
-export async function fetchSearchSuggestions(
-  query: string,
-  limit?: number,
-  signal?: AbortSignal,
-) {
-  const safeLimit =
-    limit !== undefined && Number.isInteger(limit) && limit > 0 ? limit : undefined
+export async function fetchSearchSuggestions(query: string, limit?: number, signal?: AbortSignal) {
+  const safeLimit = limit !== undefined && Number.isInteger(limit) && limit > 0 ? limit : undefined
 
   const { data } = await apiClient.get<SearchSuggestionsResponse>('search/suggestions', {
     params: { q: query, ...(safeLimit !== undefined && { limit: safeLimit }) },

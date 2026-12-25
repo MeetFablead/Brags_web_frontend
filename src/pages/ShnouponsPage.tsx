@@ -2,7 +2,6 @@ import { findCouponByCode, formatCouponValue, isCouponRedeemable } from '@/api/c
 import { PlatformShnoupons } from '@/components/catalogue/PlatformShnoupons'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
-import { cn } from '@/lib/cn'
 import { videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
@@ -23,8 +22,6 @@ import { Link } from 'react-router-dom'
  * a generous page and keeps the records carrying a code.
  */
 const FEED_PER_PAGE = 100
-
-const ALL_CATEGORIES = 'All categories'
 
 interface Offer {
   listing: Listing
@@ -57,7 +54,6 @@ export function ShnouponsPage() {
   const videosError = useAppSelector(selectBrowseVideosError)
   const coupons = useAppSelector(selectCoupons)
 
-  const [category, setCategory] = useState(ALL_CATEGORIES)
   const [gateOpen, setGateOpen] = useState(false)
 
   useEffect(() => {
@@ -95,33 +91,25 @@ export function ShnouponsPage() {
     [videos, coupons],
   )
 
-  // Built from the offers actually on the page, so a chip never leads nowhere.
-  const categories = useMemo(
-    () => [ALL_CATEGORIES, ...[...new Set(offers.map((offer) => offer.category))].sort()],
-    [offers],
-  )
-
-  // A refetch can retire the selected chip; fall back rather than show nothing.
-  const activeCategory = categories.includes(category) ? category : ALL_CATEGORIES
-
-  const visible =
-    activeCategory === ALL_CATEGORIES
-      ? offers
-      : offers.filter((offer) => offer.category === activeCategory)
+  // Every offer is shown: the app's Offers page carries no category filter.
+  const visible = offers
 
   const loading = videosStatus === 'loading'
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
       <PageHeader
-        title="Shnoupons"
-        subtitle={
-          loading || videosError
-            ? 'Exclusive codes and offers from registered businesses'
-            : `${visible.length} exclusive codes and offers from registered businesses`
-        }
+        title="Shnoupons &amp; Offers"
+        subtitle="Exclusive discount codes across Brags &amp; Shnoup."
         crumbs={[{ label: 'Shnoupons' }]}
       />
+
+      {!loading && !videosError && visible.length > 0 && (
+        <p className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[12px] font-bold text-emerald-700">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+          {visible.length} Live
+        </p>
+      )}
 
       {/* The platform's own offers, which are records in their own right. */}
       <PlatformShnoupons onRequireSignIn={() => setGateOpen(true)} />
@@ -144,29 +132,6 @@ export function ShnouponsPage() {
         </p>
       )}
 
-      {/* One chip is no filter at all — hidden until the feed offers a choice. */}
-      {categories.length > 1 && (
-        <ul className="no-scrollbar mb-5 flex gap-2 overflow-x-auto pb-1">
-          {categories.map((name) => (
-            <li key={name}>
-              <button
-                type="button"
-                onClick={() => setCategory(name)}
-                aria-pressed={activeCategory === name}
-                className={cn(
-                  'rounded-full px-3.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition',
-                  activeCategory === name
-                    ? 'bg-navy-700 text-white'
-                    : 'bg-tile text-navy-800 hover:bg-tile-hover',
-                )}
-              >
-                {name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
       {loading && offers.length === 0 ? (
         <div aria-busy="true" className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 8 }, (_, index) => (
@@ -174,7 +139,7 @@ export function ShnouponsPage() {
               key={index}
               className="animate-pulse overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
             >
-              <div className="aspect-[5/2] w-full bg-slate-200" />
+              <div className="aspect-[4/3] w-full bg-slate-200" />
               <div className="space-y-2 px-3 py-3">
                 <div className="h-3 w-3/4 rounded bg-slate-200" />
                 <div className="h-2.5 w-1/3 rounded bg-slate-100" />
@@ -185,15 +150,9 @@ export function ShnouponsPage() {
         </div>
       ) : visible.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center">
-          <h2 className="text-navy-800 text-base font-bold">
-            {activeCategory === ALL_CATEGORIES
-              ? 'No Shnoupons just yet'
-              : `No offers in ${activeCategory} yet`}
-          </h2>
+          <h2 className="text-navy-800 text-base font-bold">No Shnoupons available right now</h2>
           <p className="mt-1 text-[13px] text-slate-500">
-            {activeCategory === ALL_CATEGORIES
-              ? 'New codes are added as businesses publish them — check back soon.'
-              : 'Try another category — new Shnoupons are added every day.'}
+            New codes are added as businesses publish them — check back soon.
           </p>
         </div>
       ) : (
@@ -248,9 +207,9 @@ function OfferCard({
           src={offer.listing.imageUrl}
           alt={offer.title}
           loading="lazy"
-          className="aspect-[5/2] w-full object-cover"
+          className="aspect-[4/3] w-full object-cover"
         />
-        <span className="bg-badge absolute bottom-2 left-3 rounded-full px-2.5 py-[3px] text-[10px] font-bold text-white">
+        <span className="bg-badge absolute bottom-2 left-2 rounded-full px-2.5 py-[3px] text-[10px] font-extrabold tracking-wide text-white uppercase">
           {offer.discount}
         </span>
       </Link>

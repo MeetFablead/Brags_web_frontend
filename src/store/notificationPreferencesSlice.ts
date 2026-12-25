@@ -48,9 +48,7 @@ export const loadNotificationPreferences = createAsyncThunk<
     }
     return normalisePreferences(response.data)
   } catch (error) {
-    return rejectWithValue(
-      getApiErrorMessage(error, 'Could not load your notification settings.'),
-    )
+    return rejectWithValue(getApiErrorMessage(error, 'Could not load your notification settings.'))
   }
 })
 
@@ -173,12 +171,9 @@ export const {
 
 export const selectNotificationPreferences = (state: RootState) =>
   state.notificationPreferences.preferences
-export const selectPreferencesLoaded = (state: RootState) =>
-  state.notificationPreferences.loaded
-export const selectPreferencesStatus = (state: RootState) =>
-  state.notificationPreferences.status
-export const selectPreferencesError = (state: RootState) =>
-  state.notificationPreferences.error
+export const selectPreferencesLoaded = (state: RootState) => state.notificationPreferences.loaded
+export const selectPreferencesStatus = (state: RootState) => state.notificationPreferences.status
+export const selectPreferencesError = (state: RootState) => state.notificationPreferences.error
 export const selectPreferencesSaveError = (state: RootState) =>
   state.notificationPreferences.saveError
 export const selectPreferencesSavingKey = (state: RootState) =>

@@ -65,6 +65,14 @@ interface CatalogueState {
   browseVideosStatus: RequestStatus
   browseVideosError: string | null
   browseVideosTotal: number
+  /**
+   * Feed items the businesses row is gathered from. The API has no businesses
+   * endpoint, so they are collected from a wide page of listings; it is held
+   * apart from `videos` so the homepage product rows keep their own paging.
+   */
+  businessVideos: VideoItem[]
+  businessVideosStatus: RequestStatus
+  businessVideosError: string | null
   /** Keyword search results for the search results page. */
   videoSearchResults: VideoItem[]
   videoSearchBrands: SearchBrand[]
@@ -118,6 +126,9 @@ const initialState: CatalogueState = {
   browseVideosStatus: 'idle',
   browseVideosError: null,
   browseVideosTotal: 0,
+  businessVideos: [],
+  businessVideosStatus: 'idle',
+  businessVideosError: null,
   videoSearchResults: [],
   videoSearchBrands: [],
   videoSearchQuery: '',
@@ -154,21 +165,20 @@ export function findCategoryBySlug(
   return undefined
 }
 
-export const fetchCategories = createAsyncThunk<
-  ApiCategory[],
-  void,
-  { rejectValue: string }
->('catalogue/fetchCategories', async (_, { rejectWithValue }) => {
-  try {
-    const res = await fetchCategoryTree()
-    if (res.status === 'error') {
-      return rejectWithValue(res.message ?? 'Unable to load categories.')
+export const fetchCategories = createAsyncThunk<ApiCategory[], void, { rejectValue: string }>(
+  'catalogue/fetchCategories',
+  async (_, { rejectWithValue }) => {
+    try {
+      const res = await fetchCategoryTree()
+      if (res.status === 'error') {
+        return rejectWithValue(res.message ?? 'Unable to load categories.')
+      }
+      return res.data ?? []
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Unable to load categories.'))
     }
-    return res.data ?? []
-  } catch (error) {
-    return rejectWithValue(getApiErrorMessage(error, 'Unable to load categories.'))
-  }
-})
+  },
+)
 
 export const searchCategorySuggestions = createAsyncThunk<
   CategorySearchResult[],
@@ -242,21 +252,20 @@ export const fetchBrowseVideos = createAsyncThunk<
   }
 })
 
-export const fetchVideoDetail = createAsyncThunk<
-  VideoItem,
-  number,
-  { rejectValue: string }
->('catalogue/fetchVideoDetail', async (id, { rejectWithValue, signal }) => {
-  try {
-    const res = await fetchVideoById(id, signal)
-    if (res.status === 'error' || !res.data) {
-      return rejectWithValue(res.message ?? 'Listing not found.')
+export const fetchVideoDetail = createAsyncThunk<VideoItem, number, { rejectValue: string }>(
+  'catalogue/fetchVideoDetail',
+  async (id, { rejectWithValue, signal }) => {
+    try {
+      const res = await fetchVideoById(id, signal)
+      if (res.status === 'error' || !res.data) {
+        return rejectWithValue(res.message ?? 'Listing not found.')
+      }
+      return res.data
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Unable to load this listing.'))
     }
-    return res.data
-  } catch (error) {
-    return rejectWithValue(getApiErrorMessage(error, 'Unable to load this listing.'))
-  }
-})
+  },
+)
 
 /**
  * How many feed items to pull for a category page. The API is not yet known to
@@ -293,6 +302,29 @@ export const fetchCategoryVideos = createAsyncThunk<
       return res.data.items
     } catch (error) {
       return rejectWithValue(getApiErrorMessage(error, 'Unable to load listings.'))
+    }
+  },
+)
+
+/**
+ * How many listings to read for the businesses row. Businesses are gathered
+ * from the listings themselves, so a wide page is needed to see more than the
+ * handful of sellers a homepage-sized page would turn up.
+ */
+const BUSINESS_FEED_PER_PAGE = 100
+
+/** The listings the businesses row is built from. */
+export const fetchBusinessFeed = createAsyncThunk<VideoItem[], void, { rejectValue: string }>(
+  'catalogue/fetchBusinessFeed',
+  async (_, { rejectWithValue, signal }) => {
+    try {
+      const res = await fetchVideoFeed({ page: 1, per_page: BUSINESS_FEED_PER_PAGE }, signal)
+      if (res.status === 'error' || !res.data) {
+        return rejectWithValue(res.message ?? 'Unable to load businesses.')
+      }
+      return res.data.items
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Unable to load businesses.'))
     }
   },
 )
@@ -486,6 +518,21 @@ const catalogueSlice = createSlice({
         state.browseVideosError = action.payload ?? 'Unable to load listings.'
         state.browseVideos = []
       })
+      .addCase(fetchBusinessFeed.pending, (state) => {
+        state.businessVideosStatus = 'loading'
+        state.businessVideosError = null
+      })
+      .addCase(fetchBusinessFeed.fulfilled, (state, action) => {
+        state.businessVideosStatus = 'succeeded'
+        state.businessVideosError = null
+        state.businessVideos = action.payload
+      })
+      .addCase(fetchBusinessFeed.rejected, (state, action) => {
+        if (action.meta.aborted) return
+        state.businessVideosStatus = 'failed'
+        state.businessVideosError = action.payload ?? 'Unable to load businesses.'
+        state.businessVideos = []
+      })
       .addCase(fetchVideoDetail.pending, (state) => {
         state.videoDetailStatus = 'loading'
         state.videoDetailError = null
@@ -606,9 +653,11 @@ export const selectBrowseVideos = (state: RootState) => state.catalogue.browseVi
 export const selectBrowseVideosStatus = (state: RootState) => state.catalogue.browseVideosStatus
 export const selectBrowseVideosError = (state: RootState) => state.catalogue.browseVideosError
 export const selectBrowseVideosTotal = (state: RootState) => state.catalogue.browseVideosTotal
+export const selectBusinessVideos = (state: RootState) => state.catalogue.businessVideos
+export const selectBusinessVideosStatus = (state: RootState) => state.catalogue.businessVideosStatus
+export const selectBusinessVideosError = (state: RootState) => state.catalogue.businessVideosError
 export const selectCategoryVideos = (state: RootState) => state.catalogue.categoryVideos
-export const selectCategoryVideosStatus = (state: RootState) =>
-  state.catalogue.categoryVideosStatus
+export const selectCategoryVideosStatus = (state: RootState) => state.catalogue.categoryVideosStatus
 export const selectCategoryVideosError = (state: RootState) => state.catalogue.categoryVideosError
 export const selectVideoSearchResults = (state: RootState) => state.catalogue.videoSearchResults
 export const selectVideoSearchBrands = (state: RootState) => state.catalogue.videoSearchBrands

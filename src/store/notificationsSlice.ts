@@ -92,20 +92,19 @@ interface MarkReadArg {
  * `unread_count` to trust — it is adjusted locally and corrected by the next
  * `loadNotifications`.
  */
-export const markNotificationAsRead = createAsyncThunk<
-  void,
-  MarkReadArg,
-  { rejectValue: string }
->('notifications/markRead', async ({ serverId }, { rejectWithValue, signal }) => {
-  try {
-    const response = await markNotificationRead(serverId, signal)
-    if (response.status === 'error') {
-      return rejectWithValue(response.message ?? 'Could not mark that as read.')
+export const markNotificationAsRead = createAsyncThunk<void, MarkReadArg, { rejectValue: string }>(
+  'notifications/markRead',
+  async ({ serverId }, { rejectWithValue, signal }) => {
+    try {
+      const response = await markNotificationRead(serverId, signal)
+      if (response.status === 'error') {
+        return rejectWithValue(response.message ?? 'Could not mark that as read.')
+      }
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Could not mark that as read.'))
     }
-  } catch (error) {
-    return rejectWithValue(getApiErrorMessage(error, 'Could not mark that as read.'))
-  }
-})
+  },
+)
 
 const notificationsSlice = createSlice({
   name: 'notifications',
@@ -175,23 +174,17 @@ const notificationsSlice = createSlice({
   },
 })
 
-export const {
-  clearNotificationsError,
-  clearNotificationsMarkError,
-  resetNotifications,
-} = notificationsSlice.actions
+export const { clearNotificationsError, clearNotificationsMarkError, resetNotifications } =
+  notificationsSlice.actions
 
 export const selectNotifications = (state: RootState) => state.notifications.items
-export const selectNotificationsUnreadCount = (state: RootState) =>
-  state.notifications.unreadCount
+export const selectNotificationsUnreadCount = (state: RootState) => state.notifications.unreadCount
 export const selectNotificationsTotal = (state: RootState) => state.notifications.total
 export const selectNotificationsPage = (state: RootState) => state.notifications.page
 export const selectNotificationsPages = (state: RootState) => state.notifications.pages
 export const selectNotificationsStatus = (state: RootState) => state.notifications.status
 export const selectNotificationsError = (state: RootState) => state.notifications.error
-export const selectNotificationsMarkingId = (state: RootState) =>
-  state.notifications.markingId
-export const selectNotificationsMarkError = (state: RootState) =>
-  state.notifications.markError
+export const selectNotificationsMarkingId = (state: RootState) => state.notifications.markingId
+export const selectNotificationsMarkError = (state: RootState) => state.notifications.markError
 
 export default notificationsSlice.reducer

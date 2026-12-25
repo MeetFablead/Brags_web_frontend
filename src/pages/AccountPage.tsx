@@ -56,7 +56,8 @@ export function AccountPage() {
         if (p) {
           dispatch(
             signIn({
-              name: p.display_name || p.full_name || p.first_name || email.split('@')[0] || 'Customer',
+              name:
+                p.display_name || p.full_name || p.first_name || email.split('@')[0] || 'Customer',
               email: p.email || email,
               token: accessToken,
             }),

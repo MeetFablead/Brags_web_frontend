@@ -10,7 +10,7 @@ import { selectBasketError } from '@/store/basketSlice'
 import { markPurchased } from '@/store/purchasedSlice'
 import { selectWishlistError } from '@/store/wishlistSlice'
 import type { CallToAction, GuestGate, Listing, ListingDetail } from '@/types/catalogue'
-import { Heart } from 'lucide-react'
+import { Check, Heart } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -152,9 +152,7 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
 
             <button
               type="button"
-              onClick={guarded('save items to your Wishlist', () =>
-                toggle(asListing(listing)),
-              )}
+              onClick={guarded('save items to your Wishlist', () => toggle(asListing(listing)))}
               aria-pressed={saved}
               aria-busy={saving}
               disabled={saving}
@@ -247,24 +245,33 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
 
           {/* Primary actions: Add to Basket + Add to Wishlist */}
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              disabled={adding}
-              aria-busy={adding}
-              onClick={guarded('add items to your Basket', () => {
-                void add(asListing(listing), 1)
-              })}
-              className="bg-basket hover:bg-basket-hover h-11 rounded-full px-6 text-[14px] font-bold text-slate-900 transition disabled:cursor-default disabled:opacity-70"
-            >
-              {/* Adding again puts a second copy in the Basket, not a quantity. */}
-              {adding ? 'Adding...' : inBasket ? 'Add another' : 'Add to Basket'}
-            </button>
+            {/* A listing is held in the Basket once; once it is there this
+                leads to the Basket rather than adding it again. */}
+            {inBasket ? (
+              <Link
+                to="/basket"
+                className="bg-tile text-navy-800 hover:bg-tile/70 flex h-11 items-center justify-center gap-2 rounded-full px-6 text-[14px] font-bold transition"
+              >
+                <Check className="h-4 w-4" aria-hidden="true" />
+                Already in Basket
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled={adding}
+                aria-busy={adding}
+                onClick={guarded('add items to your Basket', () => {
+                  void add(asListing(listing))
+                })}
+                className="bg-basket hover:bg-basket-hover h-11 rounded-full px-6 text-[14px] font-bold text-slate-900 transition disabled:cursor-default disabled:opacity-70"
+              >
+                {adding ? 'Adding...' : 'Add to Basket'}
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={guarded('save items to your Wishlist', () =>
-                toggle(asListing(listing)),
-              )}
+              onClick={guarded('save items to your Wishlist', () => toggle(asListing(listing)))}
               disabled={saving}
               aria-busy={saving}
               className="border-navy-800 text-navy-800 hover:bg-tile flex h-11 items-center justify-center gap-2 rounded-full border bg-white px-6 text-[14px] font-bold transition disabled:cursor-default disabled:opacity-70"
@@ -328,6 +335,7 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
         open={reportOpen}
         onClose={() => setReportOpen(false)}
         subject={listing.title}
+        target={{ kind: 'listing', id: listing.id }}
       />
       <GuestLoginPrompt
         open={gate !== null}

@@ -160,12 +160,8 @@ const locationSlice = createSlice({
   },
 })
 
-export const {
-  clearLocationError,
-  clearResolvedLocation,
-  setLocating,
-  geolocationFailed,
-} = locationSlice.actions
+export const { clearLocationError, clearResolvedLocation, setLocating, geolocationFailed } =
+  locationSlice.actions
 
 export const selectResolvedLocation = (state: RootState) => state.location.resolved
 export const selectLocationStatus = (state: RootState) => state.location.status

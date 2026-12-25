@@ -22,10 +22,7 @@ export function Header() {
 
   const navigate = useNavigate()
   const wishlistCount = useAppSelector((state) => state.wishlist.items.length)
-  // Each copy counts as its own item — the Basket lists them as separate rows.
-  const basketCount = useAppSelector((state) =>
-    state.basket.items.reduce((total, item) => total + Math.max(1, item.quantity), 0),
-  )
+  const basketCount = useAppSelector((state) => state.basket.items.length)
   // Server-owned: zero for guests, since the feed is only fetched when signed in.
   const unreadCount = useAppSelector((state) => state.notifications.unreadCount)
 

@@ -63,9 +63,24 @@ interface SupportCase {
 }
 
 const CASES: SupportCase[] = [
-  { id: 'BR-10421', subject: 'Shnoupon code was rejected at checkout', status: 'Open', updated: '2 hours ago' },
-  { id: 'BR-10388', subject: 'Business listing shows the wrong opening hours', status: 'Awaiting you', updated: 'Yesterday' },
-  { id: 'BR-10290', subject: 'Could not sign in with my magic link', status: 'Resolved', updated: '12 December' },
+  {
+    id: 'BR-10421',
+    subject: 'Shnoupon code was rejected at checkout',
+    status: 'Open',
+    updated: '2 hours ago',
+  },
+  {
+    id: 'BR-10388',
+    subject: 'Business listing shows the wrong opening hours',
+    status: 'Awaiting you',
+    updated: 'Yesterday',
+  },
+  {
+    id: 'BR-10290',
+    subject: 'Could not sign in with my magic link',
+    status: 'Resolved',
+    updated: '12 December',
+  },
 ]
 
 const STATUS_STYLE: Record<SupportCase['status'], string> = {
@@ -149,7 +164,11 @@ export function HelpPage() {
         crumbs={[{ label: 'Help' }]}
       />
 
-      <div role="tablist" aria-label="Help sections" className="mb-4 flex gap-1 border-b border-slate-200">
+      <div
+        role="tablist"
+        aria-label="Help sections"
+        className="mb-4 flex gap-1 border-b border-slate-200"
+      >
         {(
           [
             { id: 'faqs', label: 'FAQs', icon: FaCircleQuestion },

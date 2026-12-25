@@ -58,15 +58,10 @@ export type AddWishlistItemResponse = WishlistMutationResponse
  * Saves a listing. Unlike the Basket's add, this takes JSON and carries no
  * platform or quantity — just the video id.
  */
-export async function addWishlistItem(
-  payload: WishlistItemPayload,
-  signal?: AbortSignal,
-) {
-  const { data } = await apiClient.post<WishlistMutationResponse>(
-    'customer/wishlist',
-    payload,
-    { signal },
-  )
+export async function addWishlistItem(payload: WishlistItemPayload, signal?: AbortSignal) {
+  const { data } = await apiClient.post<WishlistMutationResponse>('customer/wishlist', payload, {
+    signal,
+  })
   return data
 }
 
@@ -74,10 +69,7 @@ export async function addWishlistItem(
  * Unsaves a listing. The payload travels in the request body, which DELETE
  * takes under `data` in Axios — not as a second argument.
  */
-export async function removeWishlistItem(
-  payload: WishlistItemPayload,
-  signal?: AbortSignal,
-) {
+export async function removeWishlistItem(payload: WishlistItemPayload, signal?: AbortSignal) {
   const { data } = await apiClient.delete<WishlistMutationResponse>('customer/wishlist', {
     data: payload,
     signal,

@@ -86,11 +86,9 @@ export interface ApplyCouponResponse {
  * the discount, only display what comes back.
  */
 export async function applyCoupon(payload: ApplyCouponPayload, signal?: AbortSignal) {
-  const { data } = await apiClient.post<ApplyCouponResponse>(
-    'checkout/apply-coupon',
-    payload,
-    { signal },
-  )
+  const { data } = await apiClient.post<ApplyCouponResponse>('checkout/apply-coupon', payload, {
+    signal,
+  })
   return data
 }
 

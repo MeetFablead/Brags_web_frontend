@@ -23,13 +23,15 @@ import { FaCommentDots, FaPaperPlane, FaXmark } from 'react-icons/fa6'
 function RichText({ text }: { text: string }) {
   return (
     <>
-      {text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
-        part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
-          <strong key={index}>{part.slice(2, -2)}</strong>
-        ) : (
-          part
-        ),
-      )}
+      {text
+        .split(/(\*\*[^*]+\*\*)/g)
+        .map((part, index) =>
+          part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+            <strong key={index}>{part.slice(2, -2)}</strong>
+          ) : (
+            part
+          ),
+        )}
     </>
   )
 }
@@ -181,22 +183,22 @@ export function SupportChatbot() {
             <ul className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto pb-2">
               {menuStatus === 'loading' && chips.length === 0
                 ? Array.from({ length: 3 }, (_, index) => (
-                  <li key={index} aria-hidden="true">
-                    <span className="block h-[26px] w-28 animate-pulse rounded-full bg-slate-100" />
-                  </li>
-                ))
+                    <li key={index} aria-hidden="true">
+                      <span className="block h-[26px] w-28 animate-pulse rounded-full bg-slate-100" />
+                    </li>
+                  ))
                 : chips.map((chip) => (
-                  <li key={chip.type ?? chip.label}>
-                    <button
-                      type="button"
-                      onClick={() => openChip(chip)}
-                      disabled={isSending}
-                      className="bg-tile text-navy-800 hover:bg-tile-hover rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition disabled:opacity-50"
-                    >
-                      {chip.label}
-                    </button>
-                  </li>
-                ))}
+                    <li key={chip.type ?? chip.label}>
+                      <button
+                        type="button"
+                        onClick={() => openChip(chip)}
+                        disabled={isSending}
+                        className="bg-tile text-navy-800 hover:bg-tile-hover rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition disabled:opacity-50"
+                      >
+                        {chip.label}
+                      </button>
+                    </li>
+                  ))}
             </ul>
 
             <form

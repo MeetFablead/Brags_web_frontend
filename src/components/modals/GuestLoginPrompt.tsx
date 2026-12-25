@@ -24,9 +24,7 @@ export function GuestLoginPrompt({ open, onClose, reason }: GuestLoginPromptProp
         <span className="bg-tile text-accent-500 mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full">
           <FaUserLock className="h-5 w-5" aria-hidden="true" />
         </span>
-        <p className="text-[14px] font-bold text-slate-900">
-          Create a free account to {reason}
-        </p>
+        <p className="text-[14px] font-bold text-slate-900">Create a free account to {reason}</p>
         <p className="mt-1 text-[12px] text-slate-500">
           You can keep searching and browsing as a guest whenever you like.
         </p>

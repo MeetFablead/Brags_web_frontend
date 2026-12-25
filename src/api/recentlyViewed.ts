@@ -68,10 +68,8 @@ export interface RecordViewResponse {
  * an alias for `video_id`.
  */
 export async function recordRecentlyViewed(payload: RecordViewPayload, signal?: AbortSignal) {
-  const { data } = await apiClient.post<RecordViewResponse>(
-    'customer/recently-viewed',
-    payload,
-    { signal },
-  )
+  const { data } = await apiClient.post<RecordViewResponse>('customer/recently-viewed', payload, {
+    signal,
+  })
   return data
 }

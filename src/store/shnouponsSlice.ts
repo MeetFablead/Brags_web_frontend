@@ -77,25 +77,24 @@ interface RevealResult {
  * card stays locked until this resolves. When the response carries no `code`,
  * the list is re-read, which is the only other way to pick the code up.
  */
-export const revealShnouponCode = createAsyncThunk<
-  RevealResult,
-  number,
-  { rejectValue: string }
->('shnoupons/reveal', async (id, { dispatch, rejectWithValue, signal }) => {
-  try {
-    const response = await revealShnoupon(id, signal)
-    if (response.status === 'error') {
-      return rejectWithValue(response.message ?? 'Could not reveal this Shnoupon.')
+export const revealShnouponCode = createAsyncThunk<RevealResult, number, { rejectValue: string }>(
+  'shnoupons/reveal',
+  async (id, { dispatch, rejectWithValue, signal }) => {
+    try {
+      const response = await revealShnoupon(id, signal)
+      if (response.status === 'error') {
+        return rejectWithValue(response.message ?? 'Could not reveal this Shnoupon.')
+      }
+
+      const code = response.data?.code ?? null
+      if (code === null) void dispatch(loadShnoupons())
+
+      return { id, code }
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Could not reveal this Shnoupon.'))
     }
-
-    const code = response.data?.code ?? null
-    if (code === null) void dispatch(loadShnoupons())
-
-    return { id, code }
-  } catch (error) {
-    return rejectWithValue(getApiErrorMessage(error, 'Could not reveal this Shnoupon.'))
-  }
-})
+  },
+)
 
 const shnouponsSlice = createSlice({
   name: 'shnoupons',
@@ -152,8 +151,7 @@ const shnouponsSlice = createSlice({
   },
 })
 
-export const { shnouponCopied, clearShnouponsError, clearRevealError } =
-  shnouponsSlice.actions
+export const { shnouponCopied, clearShnouponsError, clearRevealError } = shnouponsSlice.actions
 
 export const selectShnoupons = (state: RootState) => state.shnoupons.items
 export const selectShnouponsPagination = (state: RootState) => state.shnoupons.pagination

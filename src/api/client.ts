@@ -5,6 +5,9 @@ export const apiClient = axios.create({
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
+    Accept: 'application/json',
+    // Brags and Shnoup share one backend; this names which front end is calling.
+    'X-Platform': 'brags',
   },
 })
 
@@ -12,10 +15,7 @@ export const apiClient = axios.create({
  * Attaches Redux-backed auth token injection and 401 sign-out handling without
  * creating a circular import between `apiClient` and `store`.
  */
-export function setupApiInterceptors(
-  getToken: () => string | null,
-  onUnauthorized: () => void,
-) {
+export function setupApiInterceptors(getToken: () => string | null, onUnauthorized: () => void) {
   apiClient.interceptors.request.use((config) => {
     const token = getToken()
     if (token) {

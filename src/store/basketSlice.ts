@@ -16,18 +16,12 @@ import type { Listing } from '@/types/catalogue'
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 
 /**
- * One copy of a listing, with its own 60-minute window.
+ * One listing in the Basket.
  *
- * The server keeps a single `basket_added_at` per line, so when a line holds
- * several copies only the first window is its own; the rest are timed here,
- * from when that copy was added.
+ * A listing is held once: Brags takes no payment, so the Basket is a list of
+ * things to go and buy rather than an order, and a second add changes nothing.
+ * `quantity` stays at 1 and exists only because the API carries it.
  */
-export interface BasketCopy {
-  addedAt: number
-  /** When the window closes, in ms. Absent only before a window is known. */
-  expiresAt?: number
-}
-
 export interface BasketEntry {
   listing: Listing
   quantity: number
@@ -39,25 +33,10 @@ export interface BasketEntry {
    * entries added by a guest.
    */
   expiresAt?: number
-  /** One per copy, in the order they were added. Length matches `quantity`. */
-  copies: BasketCopy[]
 }
 
-/** The Basket window, used for copies the server does not time itself. */
+/** The Basket window, for entries the server does not time itself. */
 export const BASKET_WINDOW_MS = 60 * 60 * 1000
-
-/**
- * Trims or pads a line's per-copy windows to the count the server reports.
- *
- * Copies with no window recorded here — a Basket filled on another device, say
- * — fall back to the line's own window, the only figure the server gives.
- * Extra local copies are dropped from the end, the order they were added in.
- */
-function syncCopies(previous: BasketCopy[] | undefined, quantity: number, fallback: BasketCopy) {
-  const copies = (previous ?? []).slice(0, Math.max(0, quantity))
-  while (copies.length < quantity) copies.push({ ...fallback })
-  return copies
-}
 
 type RequestStatus = 'idle' | 'loading' | 'succeeded' | 'failed'
 
@@ -87,6 +66,14 @@ interface BasketState {
   merging: boolean
   /** Outcome of the last merge, so it can be reported once then dismissed. */
   mergeSummary: { merged: number; movedToWishlist: number } | null
+  /**
+   * The item added most recently, so the confirmation can be shown wherever
+   * the add was made. `at` lets a persisted value from an earlier session be
+   * recognised and dropped rather than popping a message on load.
+   */
+  lastAdded: { id: string; title: string; at: number } | null
+  /** The item removed most recently, confirmed the same way as an add. */
+  lastRemoved: { id: string; title: string; at: number } | null
 }
 
 const initialState: BasketState = {
@@ -102,32 +89,23 @@ const initialState: BasketState = {
   addingId: null,
   merging: false,
   mergeSummary: null,
+  lastAdded: null,
+  lastRemoved: null,
 }
 
 /**
  * Turns a server basket line into the entry the UI renders. A line is a full
  * feed item plus the basket fields, so the existing listing mapper is reused.
  */
-export function basketItemToEntry(item: BasketApiItem, previous?: BasketEntry): BasketEntry {
+export function basketItemToEntry(item: BasketApiItem): BasketEntry {
   const addedAt = item.basket_added_at * 1000
   const expiresAt = Date.parse(item.expires_at) || addedAt + item.time_remaining_seconds * 1000
   return {
     listing: videoToListing(item),
-    quantity: item.quantity,
+    quantity: 1,
     addedAt,
     expiresAt,
-    copies: syncCopies(previous?.copies, item.quantity, { addedAt, expiresAt }),
   }
-}
-
-/** Re-maps the server's lines, keeping the per-copy windows already held. */
-function entriesFromServer(items: BasketApiItem[], previous: BasketEntry[]): BasketEntry[] {
-  return items.map((item) =>
-    basketItemToEntry(
-      item,
-      previous.find((entry) => entry.listing.id === String(item.id)),
-    ),
-  )
 }
 
 export interface BasketSnapshot {
@@ -184,7 +162,8 @@ export const mergeGuestBasket = createAsyncThunk<
     const lines = getState()
       .basket.items.map((entry) => ({
         video_id: Number(entry.listing.id),
-        quantity: entry.quantity,
+        // A listing is held once, whoever's Basket it lands in.
+        quantity: 1,
       }))
       // Static fixture listings have no video id and cannot be merged.
       .filter((line) => Number.isInteger(line.video_id) && line.video_id > 0)
@@ -215,39 +194,31 @@ export const mergeGuestBasket = createAsyncThunk<
 
 export interface AddBasketArg {
   listing: Listing
-  quantity?: number
 }
 
 export interface AddBasketResult extends AddBasketArg {
-  /** How many copies the line should hold once the add has gone through. */
-  targetQuantity: number
   /** Absent only if the server stops returning the window. */
   meta?: BasketLineMeta
 }
 
 /**
- * Adds a copy of a listing to the server-held Basket, then refreshes it so the
- * totals and the shared Shnoup copy stay in step.
+ * Adds a listing to the server-held Basket, then refreshes it so the totals and
+ * the shared Shnoup copy stay in step.
  *
- * The endpoint sets a line's count rather than adding to it, so re-posting 1
- * for a listing already in the Basket does nothing. The count the line should
- * end up with is posted instead, which is what puts a second copy there.
+ * A listing is held once, so the posted quantity is always 1 — the endpoint
+ * sets a line's count rather than adding to it, which makes a repeat add a
+ * no-op server-side as well as here.
  */
 export const addBasketLine = createAsyncThunk<
   AddBasketResult,
   AddBasketArg,
   { state: RootState; rejectValue: string }
->('basket/addBasketLine', async (arg, { dispatch, getState, rejectWithValue, signal }) => {
+>('basket/addBasketLine', async (arg, { dispatch, rejectWithValue, signal }) => {
   try {
-    const quantity = arg.quantity ?? 1
-    const current =
-      getState().basket.items.find((item) => item.listing.id === arg.listing.id)?.quantity ?? 0
-    const targetQuantity = current + quantity
-
     const res = await addBasketItem(
       {
         video_id: Number(arg.listing.id),
-        quantity: targetQuantity,
+        quantity: 1,
         platform: BRAGS_PLATFORM_ID,
       },
       signal,
@@ -256,82 +227,9 @@ export const addBasketLine = createAsyncThunk<
       return rejectWithValue(res.message ?? 'Unable to add this to your Basket.')
     }
     void dispatch(loadBasket())
-    return { ...arg, targetQuantity, meta: res.data }
-  } catch (error) {
-    return rejectWithValue(getApiErrorMessage(error, 'Unable to add this to your Basket.'))
-  }
-})
-
-/**
- * Sets a line's quantity through the same POST endpoint, which echoes the
- * resulting quantity back. Whether the server treats the value as absolute or
- * additive is unconfirmed — the echoed figure is trusted either way, so the UI
- * never disagrees with the server.
- */
-export const setBasketQuantity = createAsyncThunk<
-  AddBasketResult,
-  { listing: Listing; quantity: number },
-  { rejectValue: string }
->('basket/setBasketQuantity', async (arg, { dispatch, rejectWithValue, signal }) => {
-  try {
-    const res = await addBasketItem(
-      {
-        video_id: Number(arg.listing.id),
-        quantity: arg.quantity,
-        platform: BRAGS_PLATFORM_ID,
-      },
-      signal,
-    )
-    if (res.status === 'error') {
-      return rejectWithValue(res.message ?? 'Unable to update the quantity.')
-    }
-    void dispatch(loadBasket())
-    return { ...arg, targetQuantity: arg.quantity, meta: res.data }
-  } catch (error) {
-    return rejectWithValue(getApiErrorMessage(error, 'Unable to update the quantity.'))
-  }
-})
-
-export interface RemoveBasketCopyArg {
-  listing: Listing
-  videoId: number
-  /** How many copies should be left afterwards; at least 1. */
-  quantity: number
-  /** Which copy is going, by its position in the Basket list. */
-  copy: number
-}
-
-/**
- * Removes a single copy of a line that holds several.
- *
- * The line is deleted and re-added at the lower count, which lands on the right
- * figure whether the server reads the posted quantity as a delta or as a count.
- * The copies that remain keep the windows recorded here, so the rows the user
- * is watching carry on counting down from where they were.
- */
-export const removeBasketCopy = createAsyncThunk<
-  RemoveBasketCopyArg & { meta?: BasketLineMeta },
-  RemoveBasketCopyArg,
-  { rejectValue: string }
->('basket/removeBasketCopy', async (arg, { dispatch, rejectWithValue, signal }) => {
-  try {
-    const removed = await removeBasketItem({ video_id: arg.videoId }, signal)
-    if (removed.status === 'error') {
-      return rejectWithValue(removed.message ?? 'Unable to remove this item.')
-    }
-
-    const res = await addBasketItem(
-      { video_id: arg.videoId, quantity: arg.quantity, platform: BRAGS_PLATFORM_ID },
-      signal,
-    )
-    if (res.status === 'error') {
-      return rejectWithValue(res.message ?? 'Unable to remove this item.')
-    }
-
-    void dispatch(loadBasket())
     return { ...arg, meta: res.data }
   } catch (error) {
-    return rejectWithValue(getApiErrorMessage(error, 'Unable to remove this item.'))
+    return rejectWithValue(getApiErrorMessage(error, 'Unable to add this to your Basket.'))
   }
 })
 
@@ -366,55 +264,27 @@ const basketSlice = createSlice({
   name: 'basket',
   initialState,
   reducers: {
-    addToBasket(state, action: PayloadAction<{ listing: Listing; quantity?: number }>) {
-      const { listing, quantity = 1 } = action.payload
+    addToBasket(state, action: PayloadAction<{ listing: Listing }>) {
+      const { listing } = action.payload
       const existing = state.items.find((item) => item.listing.id === listing.id)
-      // Each copy is timed from when it was added, so each gets its own window.
-      const fresh = Array.from({ length: quantity }, () => ({
-        addedAt: Date.now(),
-        expiresAt: Date.now() + BASKET_WINDOW_MS,
-      }))
 
-      if (existing) {
-        existing.quantity += quantity
-        // Entries persisted before per-copy windows existed have no list yet.
-        existing.copies = [...(existing.copies ?? []), ...fresh]
-        return
-      }
+      state.lastAdded = { id: listing.id, title: listing.title, at: Date.now() }
+
+      // A listing is held once; adding it again leaves the Basket as it was.
+      if (existing) return
 
       state.items.push({
         listing,
-        quantity,
+        quantity: 1,
         addedAt: Date.now(),
         expiresAt: Date.now() + BASKET_WINDOW_MS,
-        copies: fresh,
       })
-    },
-    setQuantity(state, action: PayloadAction<{ id: string; quantity: number }>) {
-      const entry = state.items.find((item) => item.listing.id === action.payload.id)
-      if (!entry) return
-      entry.quantity = Math.max(1, action.payload.quantity)
-      entry.copies = syncCopies(entry.copies, entry.quantity, {
-        addedAt: entry.addedAt,
-        expiresAt: entry.expiresAt,
-      })
-    },
-    /** Drops a single copy of a line, by its position in the Basket list. */
-    removeCopyLocal(state, action: PayloadAction<{ id: string; copy: number }>) {
-      const entry = state.items.find((item) => item.listing.id === action.payload.id)
-      if (!entry) return
-      if (entry.quantity <= 1) {
-        state.items = state.items.filter((item) => item.listing.id !== action.payload.id)
-        return
-      }
-      entry.copies = syncCopies(entry.copies, entry.quantity, {
-        addedAt: entry.addedAt,
-        expiresAt: entry.expiresAt,
-      })
-      entry.copies.splice(action.payload.copy, 1)
-      entry.quantity = entry.copies.length
     },
     removeFromBasket(state, action: PayloadAction<string>) {
+      const going = state.items.find((item) => item.listing.id === action.payload)
+      if (going) {
+        state.lastRemoved = { id: going.listing.id, title: going.listing.title, at: Date.now() }
+      }
       state.items = state.items.filter((item) => item.listing.id !== action.payload)
     },
     clearBasket(state) {
@@ -425,6 +295,14 @@ const basketSlice = createSlice({
     },
     clearMergeSummary(state) {
       state.mergeSummary = null
+    },
+    /** Dismisses the "Added to Basket" confirmation. */
+    clearLastAdded(state) {
+      state.lastAdded = null
+    },
+    /** Dismisses the "Removed from Basket" confirmation. */
+    clearLastRemoved(state) {
+      state.lastRemoved = null
     },
   },
   extraReducers: (builder) => {
@@ -447,7 +325,7 @@ const basketSlice = createSlice({
         state.appliedCoupons = action.payload.appliedCoupons
         // The server copy is authoritative for a signed-in user, and it is
         // only fetched for one, so it replaces the rendered list outright.
-        state.items = entriesFromServer(action.payload.items, state.items)
+        state.items = action.payload.items.map(basketItemToEntry)
       })
       .addCase(loadBasket.rejected, (state, action) => {
         if (action.meta.aborted) return
@@ -462,7 +340,7 @@ const basketSlice = createSlice({
         state.merging = false
         state.error = null
         state.serverItems = action.payload.items
-        state.items = entriesFromServer(action.payload.items, state.items)
+        state.items = action.payload.items.map(basketItemToEntry)
         state.totals = action.payload.totals
         state.cartId = action.payload.cartId
         state.couponApplied = action.payload.couponApplied
@@ -486,7 +364,9 @@ const basketSlice = createSlice({
       .addCase(addBasketLine.fulfilled, (state, action) => {
         state.addingId = null
         state.error = null
-        const { listing, targetQuantity, meta } = action.payload
+        const { listing, meta } = action.payload
+        // Confirmed by the server, so the message is shown only on a real add.
+        state.lastAdded = { id: listing.id, title: listing.title, at: Date.now() }
 
         // The server owns the 60-minute window; its timestamps are used so the
         // countdown matches Shnoup's exactly (brief §06).
@@ -495,90 +375,20 @@ const basketSlice = createSlice({
           ? Date.parse(meta.expires_at) || addedAt + meta.time_remaining_seconds * 1000
           : undefined
 
-        const quantity = meta?.quantity ?? targetQuantity
         const existing = state.items.find((item) => item.listing.id === listing.id)
         if (existing) {
-          // The server reports the resulting count, so it replaces rather than
-          // adds to what was there. The copies already there keep their own
-          // windows; the ones just added start theirs now.
-          existing.quantity = quantity
+          // Already there: the window the server reports is the only thing
+          // that can have moved.
           existing.addedAt = addedAt
           existing.expiresAt = expiresAt
-          existing.copies = syncCopies(existing.copies, quantity, {
-            addedAt: Date.now(),
-            expiresAt: Date.now() + BASKET_WINDOW_MS,
-          })
         } else {
-          state.items.push({
-            listing,
-            quantity,
-            addedAt,
-            expiresAt,
-            copies: syncCopies([], quantity, { addedAt, expiresAt }),
-          })
+          state.items.push({ listing, quantity: 1, addedAt, expiresAt })
         }
       })
       .addCase(addBasketLine.rejected, (state, action) => {
         state.addingId = null
         if (action.meta.aborted) return
         state.error = action.payload ?? 'Unable to add this to your Basket.'
-      })
-      .addCase(setBasketQuantity.pending, (state, action) => {
-        state.addingId = action.meta.arg.listing.id
-        state.error = null
-      })
-      .addCase(setBasketQuantity.fulfilled, (state, action) => {
-        state.addingId = null
-        state.error = null
-        const { listing, meta } = action.payload
-        const entry = state.items.find((item) => item.listing.id === listing.id)
-        if (!entry) return
-        entry.quantity = meta?.quantity ?? action.meta.arg.quantity
-        if (meta) {
-          entry.addedAt = meta.basket_added_at * 1000
-          entry.expiresAt =
-            Date.parse(meta.expires_at) ||
-            meta.basket_added_at * 1000 + meta.time_remaining_seconds * 1000
-        }
-      })
-      .addCase(setBasketQuantity.rejected, (state, action) => {
-        state.addingId = null
-        if (action.meta.aborted) return
-        state.error = action.payload ?? 'Unable to update the quantity.'
-      })
-      .addCase(removeBasketCopy.pending, (state, action) => {
-        state.removingId = action.meta.arg.listing.id
-        state.error = null
-      })
-      .addCase(removeBasketCopy.fulfilled, (state, action) => {
-        state.removingId = null
-        state.error = null
-        const { listing, quantity, copy, meta } = action.payload
-        const entry = state.items.find((item) => item.listing.id === listing.id)
-        if (!entry) return
-        const kept = syncCopies(entry.copies, entry.quantity, {
-          addedAt: entry.addedAt,
-          expiresAt: entry.expiresAt,
-        })
-        kept.splice(copy, 1)
-        entry.copies = kept
-        entry.quantity = meta?.quantity ?? quantity
-        // The re-add gives the line a new server window; the rows keep theirs.
-        if (meta) {
-          entry.addedAt = meta.basket_added_at * 1000
-          entry.expiresAt =
-            Date.parse(meta.expires_at) ||
-            meta.basket_added_at * 1000 + meta.time_remaining_seconds * 1000
-        }
-        entry.copies = syncCopies(entry.copies, entry.quantity, {
-          addedAt: entry.addedAt,
-          expiresAt: entry.expiresAt,
-        })
-      })
-      .addCase(removeBasketCopy.rejected, (state, action) => {
-        state.removingId = null
-        if (action.meta.aborted) return
-        state.error = action.payload ?? 'Unable to remove this item.'
       })
       .addCase(removeBasketLine.pending, (state, action) => {
         state.removingId = action.meta.arg.id
@@ -587,6 +397,11 @@ const basketSlice = createSlice({
       .addCase(removeBasketLine.fulfilled, (state, action) => {
         state.removingId = null
         state.error = null
+        // Confirmed by the server, so the message follows a real removal.
+        const going = state.items.find((item) => item.listing.id === action.payload.id)
+        if (going) {
+          state.lastRemoved = { id: going.listing.id, title: going.listing.title, at: Date.now() }
+        }
         state.items = state.items.filter((item) => item.listing.id !== action.payload.id)
       })
       .addCase(removeBasketLine.rejected, (state, action) => {
@@ -600,12 +415,12 @@ const basketSlice = createSlice({
 
 export const {
   addToBasket,
-  setQuantity,
-  removeCopyLocal,
   removeFromBasket,
   clearBasket,
   clearBasketError,
   clearMergeSummary,
+  clearLastAdded,
+  clearLastRemoved,
 } = basketSlice.actions
 
 export const selectBasketItems = (state: RootState) => state.basket.items
@@ -618,5 +433,7 @@ export const selectBasketRemovingId = (state: RootState) => state.basket.removin
 export const selectBasketAddingId = (state: RootState) => state.basket.addingId
 export const selectBasketMerging = (state: RootState) => state.basket.merging
 export const selectBasketMergeSummary = (state: RootState) => state.basket.mergeSummary
+export const selectBasketLastAdded = (state: RootState) => state.basket.lastAdded
+export const selectBasketLastRemoved = (state: RootState) => state.basket.lastRemoved
 
 export default basketSlice.reducer

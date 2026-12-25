@@ -130,7 +130,9 @@ export async function listSupportCases() {
 }
 
 export async function getSupportCase(id: string) {
-  const { data } = await apiClient.get<SupportCaseResponse>(`support/cases/${encodeURIComponent(id)}`)
+  const { data } = await apiClient.get<SupportCaseResponse>(
+    `support/cases/${encodeURIComponent(id)}`,
+  )
   return data
 }
 

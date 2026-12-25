@@ -2,7 +2,7 @@ import { ListingGrid } from '@/components/catalogue/ListingGrid'
 import { SectionHeading } from '@/components/home/SectionHeading'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { cn } from '@/lib/cn'
-import { videoToListing } from '@/lib/videoListing'
+import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
   fetchCategories,
@@ -81,6 +81,9 @@ export function CategoryPage() {
   const listingsIn = useMemo(() => {
     return (childId?: number) =>
       categoryVideos
+        // External web cards have no seller behind them, so they are left out
+        // of the product lists; they still reach consumers through search.
+        .filter(hasSeller)
         .filter((item) =>
           childId !== undefined
             ? item.child_category_id === childId
@@ -120,7 +123,10 @@ export function CategoryPage() {
             {error}
           </p>
         )}
-        <Link to="/categories" className="text-accent-600 text-[13px] font-semibold hover:underline">
+        <Link
+          to="/categories"
+          className="text-accent-600 text-[13px] font-semibold hover:underline"
+        >
           Browse all categories
         </Link>
       </div>
@@ -228,10 +234,7 @@ export function CategoryPage() {
       </div>
 
       {listingsLoading ? (
-        <div
-          aria-busy="true"
-          className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5"
-        >
+        <div aria-busy="true" className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {Array.from({ length: 10 }, (_, index) => (
             <div key={index}>
               <div className="aspect-square animate-pulse rounded-xl bg-slate-200" />

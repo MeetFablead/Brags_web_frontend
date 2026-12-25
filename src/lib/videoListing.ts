@@ -1,5 +1,11 @@
 import type { VideoItem } from '@/api/catalogue'
-import type { GalleryItem, Listing, ListingDetail, PriceMode } from '@/types/catalogue'
+import type {
+  BusinessSummary,
+  GalleryItem,
+  Listing,
+  ListingDetail,
+  PriceMode,
+} from '@/types/catalogue'
 
 /** Currency symbols the API is known to prefix prices with. */
 const CURRENCY_BY_SYMBOL: Record<string, string> = {
@@ -95,9 +101,74 @@ function pickPosterVideo(item: VideoItem): string | undefined {
 }
 
 /**
+ * Whether a feed record belongs to a seller on the platform.
+ *
+ * Records without one are external web cards — a site scraped for discovery,
+ * with no business behind it — so the product rows on the homepage and the
+ * category pages leave them out.
+ */
+export function hasSeller(item: Pick<VideoItem, 'seller_id'>): boolean {
+  return typeof item.seller_id === 'number' && item.seller_id > 0
+}
+
+/**
+ * Collects the businesses behind a page of the feed, newest listing first.
+ *
+ * The API exposes no businesses endpoint, so they are gathered from the
+ * listings themselves: one entry per seller, carrying the details the feed
+ * does give — name, logo, category and location. `listingCount` is how many of
+ * that seller's listings are in the page that was fetched, not their total.
+ */
+export function feedToBusinesses(items: VideoItem[]): BusinessSummary[] {
+  const businesses = new Map<string, BusinessSummary>()
+
+  for (const item of items) {
+    if (!hasSeller(item)) continue
+
+    const id = String(item.seller_id)
+    const name = item.brand_name || item.brand
+    if (!name) continue
+
+    const existing = businesses.get(id)
+    if (existing) {
+      existing.listingCount += 1
+      // Later listings fill in anything the first one left blank.
+      if (!existing.categoryLabel) existing.categoryLabel = item.category_name || ''
+      if (!existing.location) existing.location = item.location || ''
+      if (!existing.logoUrl) existing.logoUrl = item.seller_avatar || item.avatar_url || ''
+      continue
+    }
+
+    businesses.set(id, {
+      id,
+      name,
+      categoryLabel: item.category_name || '',
+      location: item.location || '',
+      logoUrl: item.seller_avatar || item.avatar_url || '',
+      listingCount: 1,
+    })
+  }
+
+  return [...businesses.values()]
+}
+
+/**
  * Adapts a feed record to the `Listing` shape the existing cards and grids
  * render. Keeps the transport model out of the presentation components.
  */
+/**
+ * The id that addresses the publisher's public profile.
+ *
+ * A brand is the storefront and is what the profile route takes; the seller id
+ * is the fallback for records the feed has not labelled with a brand. A web
+ * card has neither, so it links nowhere.
+ */
+function profileId(item: VideoItem): string | undefined {
+  if (typeof item.brand_id === 'number' && item.brand_id > 0) return String(item.brand_id)
+  if (hasSeller(item)) return String(item.seller_id)
+  return undefined
+}
+
 export function videoToListing(item: VideoItem): Listing {
   const { price, priceMode, currency } = parsePrice(item.price)
   const isWebCard = item.is_web_card
@@ -106,6 +177,7 @@ export function videoToListing(item: VideoItem): Listing {
     id: String(item.id),
     title: item.title || item.caption || 'Untitled listing',
     businessName: item.brand_name || item.brand || item.website_name || '',
+    businessId: profileId(item),
     price,
     priceMode,
     currency,
@@ -174,7 +246,7 @@ export function videoToListingDetail(item: VideoItem): ListingDetail {
     businessName,
     // The feed exposes no separate business slug; the seller id addresses the
     // profile, falling back to the brand when a listing carries no seller.
-    businessId: String(item.seller_id ?? item.brand_id ?? ''),
+    businessId: profileId(item) ?? '',
     price,
     priceMode,
     currency,

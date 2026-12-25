@@ -5,7 +5,7 @@ import {
   type RecentlyViewedItem,
 } from '@/api/recentlyViewed'
 import { getDeviceId } from '@/lib/deviceId'
-import { videoToListing } from '@/lib/videoListing'
+import { hasSeller, videoToListing } from '@/lib/videoListing'
 import type { RootState } from '@/store'
 import type { Listing } from '@/types/catalogue'
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
@@ -32,9 +32,16 @@ export interface RecentlyViewedPayload {
   isGuest: boolean
 }
 
-/** Records without a usable id are skipped rather than rendered blank. */
+/**
+ * Records without a usable id are skipped rather than rendered blank, and so
+ * are external web cards: with no seller behind them they do not belong in the
+ * product rows, which is where this list is shown.
+ */
 function toListings(items: RecentlyViewedItem[]): Listing[] {
-  return items.filter((item) => item?.id !== undefined && item.id !== null).map(videoToListing)
+  return items
+    .filter((item) => item?.id !== undefined && item.id !== null)
+    .filter(hasSeller)
+    .map(videoToListing)
 }
 
 export const loadRecentlyViewed = createAsyncThunk<
@@ -49,9 +56,7 @@ export const loadRecentlyViewed = createAsyncThunk<
     }
     return { items: toListings(res.data ?? []), isGuest: res.is_guest ?? true }
   } catch (error) {
-    return rejectWithValue(
-      getApiErrorMessage(error, 'Unable to load recently viewed listings.'),
-    )
+    return rejectWithValue(getApiErrorMessage(error, 'Unable to load recently viewed listings.'))
   }
 })
 

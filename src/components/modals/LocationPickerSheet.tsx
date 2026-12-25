@@ -20,12 +20,7 @@ import {
   setLocating,
 } from '@/store/locationSlice'
 import { useEffect, useState } from 'react'
-import {
-  FaCheck,
-  FaLocationCrosshairs,
-  FaSpinner,
-  FaTriangleExclamation,
-} from 'react-icons/fa6'
+import { FaCheck, FaLocationCrosshairs, FaSpinner, FaTriangleExclamation } from 'react-icons/fa6'
 
 interface LocationPickerSheetProps {
   open: boolean
@@ -142,9 +137,7 @@ export function LocationPickerSheet({
 
       <form onSubmit={submitPostcode} className="mt-4">
         <label className="block">
-          <span className="text-[13px] font-semibold text-slate-700">
-            Town, city or postcode
-          </span>
+          <span className="text-[13px] font-semibold text-slate-700">Town, city or postcode</span>
           <div className="mt-1.5 flex gap-2">
             <input
               value={postcode}
@@ -185,17 +178,12 @@ export function LocationPickerSheet({
           className="bg-tile mt-3 rounded-lg px-3 py-2.5"
           data-testid="resolved-location"
         >
-          <p className="text-navy-800 text-[13px] font-bold">
-            {shortLocationLabel(resolved)}
-          </p>
+          <p className="text-navy-800 text-[13px] font-bold">{shortLocationLabel(resolved)}</p>
           <p className="mt-0.5 text-[11px] text-slate-500">{resolved.display_name}</p>
 
           {!resolved.is_served && (
             <p className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium text-amber-700">
-              <FaTriangleExclamation
-                className="mt-0.5 h-3 w-3 shrink-0"
-                aria-hidden="true"
-              />
+              <FaTriangleExclamation className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
               Brags does not cover this area yet. You can still search UK-wide.
             </p>
           )}
@@ -253,10 +241,7 @@ export function LocationPickerSheet({
           ) : popular.length === 0 ? (
             <div className="mt-2 flex flex-wrap gap-2" aria-hidden="true">
               {Array.from({ length: 6 }, (_, index) => (
-                <span
-                  key={index}
-                  className="h-7 w-20 animate-pulse rounded-full bg-slate-200"
-                />
+                <span key={index} className="h-7 w-20 animate-pulse rounded-full bg-slate-200" />
               ))}
             </div>
           ) : (

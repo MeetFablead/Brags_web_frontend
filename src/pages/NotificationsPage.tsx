@@ -1,10 +1,6 @@
 import { PageHeader } from '@/components/layout/PageHeader'
 import type { NotificationEntry } from '@/api/notifications'
-import {
-  CHANNEL_KEYS,
-  PREFERENCE_KEYS,
-  type PreferenceKey,
-} from '@/api/notificationPreferences'
+import { CHANNEL_KEYS, PREFERENCE_KEYS, type PreferenceKey } from '@/api/notificationPreferences'
 import {
   clearPreferencesError,
   clearPreferencesSaveError,
@@ -283,10 +279,7 @@ export function NotificationsPage() {
           </section>
 
           <section aria-labelledby="notification-preferences" className="space-y-3">
-            <h2
-              id="notification-preferences"
-              className="text-navy-800 text-[15px] font-extrabold"
-            >
+            <h2 id="notification-preferences" className="text-navy-800 text-[15px] font-extrabold">
               What you hear about
             </h2>
 
@@ -430,7 +423,9 @@ function NotificationRow({
           )}
           {when && <span className="ml-auto text-[11px] text-slate-400">{when}</span>}
         </span>
-        {entry.body && <span className="mt-0.5 block text-[12px] text-slate-600">{entry.body}</span>}
+        {entry.body && (
+          <span className="mt-0.5 block text-[12px] text-slate-600">{entry.body}</span>
+        )}
       </span>
     </>
   )

@@ -1,10 +1,6 @@
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAppDispatch, useAppSelector } from '@/store'
-import {
-  clearPurchasedError,
-  loadPurchasedItems,
-  unmarkPurchased,
-} from '@/store/purchasedSlice'
+import { clearPurchasedError, loadPurchasedItems, unmarkPurchased } from '@/store/purchasedSlice'
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'

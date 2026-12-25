@@ -61,10 +61,7 @@ export interface MarkPurchasedResponse {
  * Basket delete — it would be deleting a line the server has already taken.
  * Reloading the Basket afterwards is what reconciles totals.
  */
-export async function markPurchasedItem(
-  payload: MarkPurchasedPayload,
-  signal?: AbortSignal,
-) {
+export async function markPurchasedItem(payload: MarkPurchasedPayload, signal?: AbortSignal) {
   const { data } = await apiClient.post<MarkPurchasedResponse>(
     'customer/purchased-items',
     payload,

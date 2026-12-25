@@ -1,7 +1,7 @@
 import type { ApiCategory } from '@/api/catalogue'
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { videoToListing } from '@/lib/videoListing'
+import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
   fetchBrowseVideos,
@@ -47,10 +47,7 @@ const CATEGORY_ALIASES: Record<string, { slugs: string[]; name: RegExp }> = {
   experiences: { slugs: ['experiences'], name: /experience/i },
 }
 
-function resolveCategory(
-  categories: ApiCategory[],
-  type: string,
-): ApiCategory | undefined {
+function resolveCategory(categories: ApiCategory[], type: string): ApiCategory | undefined {
   const alias = CATEGORY_ALIASES[type]
   if (!alias) return undefined
 
@@ -110,7 +107,9 @@ export function BrowsePage() {
   }, [dispatch, isRecent, needsCategory, category])
 
   const listings = useMemo(
-    () => (isRecent ? recent : videos.map(videoToListing)),
+    // "See all" of a homepage or category row, so it leaves out the sellerless
+    // web cards those rows leave out.
+    () => (isRecent ? recent : videos.filter(hasSeller).map(videoToListing)),
     [isRecent, recent, videos],
   )
 
@@ -169,10 +168,7 @@ export function BrowsePage() {
       )}
 
       {loading && listings.length === 0 ? (
-        <div
-          aria-busy="true"
-          className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5"
-        >
+        <div aria-busy="true" className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {Array.from({ length: 10 }, (_, index) => (
             <div key={index}>
               <div className="aspect-square animate-pulse rounded-xl bg-slate-200" />

@@ -21,7 +21,13 @@ export type ListingSource = 'business' | 'web-card'
 export interface Listing {
   id: string
   title: string
+  /** The publisher behind the listing, as the feed names them. */
   businessName: string
+  /**
+   * The seller who published it, which addresses their public profile. Absent
+   * on web cards, which have no seller behind them.
+   */
+  businessId?: string
   /** Absent for `on-application` and `hidden` price modes. */
   price?: number
   priceMode: PriceMode

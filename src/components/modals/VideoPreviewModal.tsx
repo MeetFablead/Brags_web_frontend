@@ -36,11 +36,7 @@ export function VideoPreviewModal({
           />
         ) : (
           <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-900">
-            <img
-              src={posterUrl}
-              alt={title}
-              className="h-full w-full object-cover opacity-60"
-            />
+            <img src={posterUrl} alt={title} className="h-full w-full object-cover opacity-60" />
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35 p-4 text-center text-white">
               <span className="grid h-12 w-12 place-items-center rounded-full bg-white/20 backdrop-blur-sm">
                 <Play className="h-5 w-5 translate-x-px fill-current" aria-hidden="true" />
@@ -55,11 +51,7 @@ export function VideoPreviewModal({
 
         {(businessName || listingUrl) && (
           <div className="flex items-center justify-between gap-3 pt-1">
-            {businessName ? (
-              <p className="text-[12px] text-slate-500">{businessName}</p>
-            ) : (
-              <span />
-            )}
+            {businessName ? <p className="text-[12px] text-slate-500">{businessName}</p> : <span />}
             {listingUrl && (
               <Link
                 to={listingUrl}

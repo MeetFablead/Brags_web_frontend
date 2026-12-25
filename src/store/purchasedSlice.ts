@@ -1,8 +1,4 @@
-import {
-  fetchPurchasedItems,
-  markPurchasedItem,
-  type PurchasedApiItem,
-} from '@/api/purchased'
+import { fetchPurchasedItems, markPurchasedItem, type PurchasedApiItem } from '@/api/purchased'
 import { getApiErrorMessage } from '@/api/client'
 import { loadBasket } from '@/store/basketSlice'
 import { videoToListing } from '@/lib/videoListing'
@@ -56,22 +52,21 @@ export function purchasedItemToEntry(item: PurchasedApiItem): PurchasedEntry {
 }
 
 /** Pulls the account's purchase history. Signed-in only. */
-export const loadPurchasedItems = createAsyncThunk<
-  PurchasedEntry[],
-  void,
-  { rejectValue: string }
->('purchased/loadPurchasedItems', async (_arg, { rejectWithValue, signal }) => {
-  try {
-    const response = await fetchPurchasedItems(signal)
-    const items = response.data ?? []
-    // A record without a usable id cannot be linked to or removed, so skip it.
-    return items
-      .filter((item) => Number.isInteger(item.id) && item.id > 0)
-      .map(purchasedItemToEntry)
-  } catch (error) {
-    return rejectWithValue(getApiErrorMessage(error, 'Could not load your purchases.'))
-  }
-})
+export const loadPurchasedItems = createAsyncThunk<PurchasedEntry[], void, { rejectValue: string }>(
+  'purchased/loadPurchasedItems',
+  async (_arg, { rejectWithValue, signal }) => {
+    try {
+      const response = await fetchPurchasedItems(signal)
+      const items = response.data ?? []
+      // A record without a usable id cannot be linked to or removed, so skip it.
+      return items
+        .filter((item) => Number.isInteger(item.id) && item.id > 0)
+        .map(purchasedItemToEntry)
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Could not load your purchases.'))
+    }
+  },
+)
 
 export interface MarkPurchasedArg {
   /** The Basket/listing id, kept so the right row can be dropped on success. */
@@ -180,16 +175,11 @@ const purchasedSlice = createSlice({
   },
 })
 
-export const {
-  markPurchased,
-  unmarkPurchased,
-  clearPurchasedError,
-  clearPurchasedMessage,
-} = purchasedSlice.actions
+export const { markPurchased, unmarkPurchased, clearPurchasedError, clearPurchasedMessage } =
+  purchasedSlice.actions
 export const selectPurchasedMarkingId = (state: { purchased: PurchasedState }) =>
   state.purchased.markingId
-export const selectPurchasedError = (state: { purchased: PurchasedState }) =>
-  state.purchased.error
+export const selectPurchasedError = (state: { purchased: PurchasedState }) => state.purchased.error
 export const selectPurchasedMessage = (state: { purchased: PurchasedState }) =>
   state.purchased.lastMarkedMessage
 

@@ -1,3 +1,4 @@
+import { BasketToast } from '@/components/catalogue/BasketToast'
 import { Footer } from '@/components/layout/Footer'
 import { Header } from '@/components/layout/Header'
 import { MainNav } from '@/components/layout/MainNav'
@@ -26,6 +27,9 @@ export function SiteLayout() {
       </main>
 
       <Footer />
+
+      {/* Confirms an add from anywhere in the app. */}
+      <BasketToast />
     </div>
   )
 }

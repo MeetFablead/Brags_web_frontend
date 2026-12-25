@@ -61,10 +61,7 @@ export interface NotificationsParams {
  * `.../mark-read` and `.../unread-count` all return 404, so `unread_count`
  * can be displayed but cannot yet be cleared from the web client.
  */
-export async function fetchNotifications(
-  params?: NotificationsParams,
-  signal?: AbortSignal,
-) {
+export async function fetchNotifications(params?: NotificationsParams, signal?: AbortSignal) {
   const { data } = await apiClient.get<NotificationsResponse>('customer/notifications', {
     ...(params && { params }),
     signal,
@@ -97,10 +94,7 @@ export interface MarkNotificationReadResponse {
  * would have to fan out one call per unread row. There is no delete route
  * either, so notifications cannot be dismissed, only read.
  */
-export async function markNotificationRead(
-  id: number | string,
-  signal?: AbortSignal,
-) {
+export async function markNotificationRead(id: number | string, signal?: AbortSignal) {
   const { data } = await apiClient.put<MarkNotificationReadResponse>(
     `customer/notifications/${encodeURIComponent(String(id))}/read`,
     // The route accepts no body, but Axios needs a second argument for PUT.

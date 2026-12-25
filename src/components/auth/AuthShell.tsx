@@ -55,9 +55,7 @@ export function AuthShell({
 
         <div className="mt-5">{children}</div>
 
-        {footer && (
-          <div className="mt-5 text-center text-[13px] text-slate-600">{footer}</div>
-        )}
+        {footer && <div className="mt-5 text-center text-[13px] text-slate-600">{footer}</div>}
       </div>
     </div>
   )

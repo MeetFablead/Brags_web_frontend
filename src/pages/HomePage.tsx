@@ -8,7 +8,7 @@ import { NewsletterStrip } from '@/components/home/NewsletterStrip'
 import { OurStoryBanner } from '@/components/home/OurStoryBanner'
 import { PromoBanners } from '@/components/home/PromoBanners'
 import { RegistrationPrompt } from '@/components/home/RegistrationPrompt'
-import { videoToListing } from '@/lib/videoListing'
+import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
   fetchVideos,
@@ -50,7 +50,9 @@ export function HomePage() {
     return () => promise.abort()
   }, [dispatch])
 
-  const featured = useMemo(() => videos.map(videoToListing), [videos])
+  // External web cards carry no seller, so they are left out of the product
+  // rows; they still reach consumers through search.
+  const featured = useMemo(() => videos.filter(hasSeller).map(videoToListing), [videos])
 
   return (
     <div className="mx-auto flex max-w-[1280px] flex-col gap-10 px-4 pt-2.5 pb-10">

@@ -37,9 +37,7 @@ export function LegalPage() {
   const dispatch = useAppDispatch()
 
   const valid = isLegalSlug(slug)
-  const doc = useAppSelector((state) =>
-    valid ? state.legal.documents[slug] : undefined,
-  )
+  const doc = useAppSelector((state) => (valid ? state.legal.documents[slug] : undefined))
   const status = useAppSelector(selectLegalStatus)
   const error = useAppSelector(selectLegalError)
   const activeSlug = useAppSelector((state) => state.legal.activeSlug)
