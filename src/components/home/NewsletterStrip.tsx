@@ -19,7 +19,8 @@ export function NewsletterStrip() {
   const isLoading = status === 'loading'
   const isSubscribed = status === 'succeeded'
 
-  const copy = homepage?.newsletter
+  const copy = homepage?.sections?.newsletter_strip ?? homepage?.newsletter
+  if (homepage?.sections?.newsletter_strip?.visible === false) return null
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -84,7 +85,11 @@ export function NewsletterStrip() {
             className="bg-accent-500 hover:bg-accent-600 inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-5 text-[13px] font-bold text-white transition disabled:opacity-60"
           >
             {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-            {isLoading ? 'Subscribing...' : (copy?.cta_label ?? 'Subscribe')}
+            {isLoading
+              ? 'Subscribing...'
+              : ((copy as { button_label?: string } | undefined)?.button_label ??
+                copy?.cta_label ??
+                'Subscribe')}
           </button>
         </form>
       </div>

@@ -5,7 +5,9 @@ import { Link } from 'react-router-dom'
 
 /** Homepage banner highlighting Brags' family beginnings and linking to Our Story. */
 export function OurStoryBanner() {
-  const story = useAppSelector(selectHomepageContent)?.our_story_banner
+  const homepage = useAppSelector(selectHomepageContent)
+  const story = homepage?.sections?.our_story_banner ?? homepage?.our_story_banner
+  if (story?.visible === false) return null
 
   return (
     <section

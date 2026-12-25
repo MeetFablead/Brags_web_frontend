@@ -1,4 +1,6 @@
 import { SectionHeading } from '@/components/home/SectionHeading'
+import { useAppSelector } from '@/store'
+import { selectHomepageContent } from '@/store/cmsSlice'
 import {
   FaBasketShopping,
   FaHeart,
@@ -30,12 +32,23 @@ const STEPS = [
 ]
 
 export function HowItWorks() {
+  const cmsHow = useAppSelector(selectHomepageContent)?.sections?.how_brags_works
+  if (cmsHow?.visible === false) return null
+
+  const steps = cmsHow?.steps?.length
+    ? cmsHow.steps.map((s, i) => ({
+        icon: STEPS[i]?.icon ?? FaMagnifyingGlass,
+        title: s.title,
+        body: s.description,
+      }))
+    : STEPS
+
   return (
     <section aria-labelledby="how-it-works">
-      <SectionHeading id="how-it-works" title="How Brags works" />
+      <SectionHeading id="how-it-works" title={cmsHow?.heading ?? 'How Brags works'} />
 
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {STEPS.map(({ icon: Icon, title, body }, index) => (
+        {steps.map(({ icon: Icon, title, body }, index) => (
           <li
             key={title}
             className="relative rounded-xl border border-slate-200 bg-white p-5 transition hover:shadow-md"

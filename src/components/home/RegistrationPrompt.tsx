@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { FaBasketShopping, FaClockRotateLeft, FaHeart, FaTag, FaUserCheck } from 'react-icons/fa6'
 import { useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
+import { selectHomepageContent } from '@/store/cmsSlice'
 
 /** Registration benefits, worded as listed in brief §05. */
 const BENEFITS = [
@@ -19,23 +20,32 @@ const BENEFITS = [
  */
 export function RegistrationPrompt() {
   const isAuthenticated = useAppSelector(selectIsAuthenticated)
+  const cmsReg = useAppSelector(selectHomepageContent)?.sections?.registration_prompt
 
   // Signed-in users already have the account this section is selling.
-  if (isAuthenticated) return null
+  if (isAuthenticated || cmsReg?.visible === false) return null
+
+  const benefits = cmsReg?.bullets?.length
+    ? cmsReg.bullets.map((label, i) => ({
+        icon: BENEFITS[i]?.icon ?? FaTag,
+        label,
+      }))
+    : BENEFITS
 
   return (
     <section aria-labelledby="register" className="bg-tile overflow-hidden rounded-xl">
       <div className="flex flex-col gap-6 px-6 py-7 lg:flex-row lg:items-center lg:gap-10">
         <div className="flex-1">
           <h2 id="register" className="text-navy-800 text-xl font-extrabold">
-            Enjoy a better shopping experience.
+            {cmsReg?.title ?? 'Enjoy a better shopping experience.'}
           </h2>
           <p className="mt-1.5 text-[13px] text-slate-600">
-            Creating an account is free, and you can keep browsing as a guest whenever you like.
+            {cmsReg?.subtitle ??
+              'Creating an account is free, and you can keep browsing as a guest whenever you like.'}
           </p>
 
           <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-            {BENEFITS.map(({ icon: Icon, label }) => (
+            {benefits.map(({ icon: Icon, label }) => (
               <li key={label} className="flex items-center gap-2">
                 <span className="text-accent-500 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white">
                   <Icon className="h-3 w-3" aria-hidden="true" />

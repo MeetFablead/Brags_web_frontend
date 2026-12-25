@@ -46,6 +46,7 @@ export interface HowItWorksStep {
 }
 
 export interface OurStoryBannerContent {
+  visible?: boolean
   badge?: string
   title?: string
   description?: string
@@ -68,10 +69,41 @@ export interface NewsletterContent {
   cta_label?: string
 }
 
+export interface SectionHeadingConfig {
+  visible?: boolean
+  title?: string
+  subtitle?: string
+  link_label?: string
+  link_url?: string
+}
+
 export interface HomepageContent {
   hero?: HeroContent
   sections?: {
     hero_banner?: HeroContent
+    section_headings?: {
+      latest_shnoupons?: SectionHeadingConfig
+      featured_discoveries?: SectionHeadingConfig
+      local_businesses?: SectionHeadingConfig
+    }
+    promo_banners?: {
+      for_businesses?: PromoBannerItem & { visible?: boolean; subtitle?: string }
+      free_to_join?: PromoBannerItem & { visible?: boolean; subtitle?: string }
+    }
+    how_brags_works?: {
+      visible?: boolean
+      heading?: string
+      subtitle?: string
+      steps?: HowItWorksStep[]
+    }
+    our_story_banner?: OurStoryBannerContent & { visible?: boolean }
+    registration_prompt?: RegistrationPromptContent & {
+      visible?: boolean
+      bullets?: string[]
+      primary_cta_url?: string
+      secondary_cta_url?: string
+    }
+    newsletter_strip?: NewsletterContent & { visible?: boolean; button_label?: string }
   }
   promo_banners?: PromoBannerItem[]
   how_it_works?: {
