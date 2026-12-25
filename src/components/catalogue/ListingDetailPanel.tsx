@@ -281,7 +281,9 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
             </button>
           </div>
 
-          {inBasket && (
+          {/* Guarded: `destination_link` is "" on plenty of records, and an
+            anchor with no href is a dead control. */}
+          {inBasket && listing.externalUrl?.trim() && (
             <a
               href={listing.externalUrl}
               target="_blank"

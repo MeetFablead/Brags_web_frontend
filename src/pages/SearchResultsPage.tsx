@@ -6,6 +6,7 @@ import { suggestedSearches } from '@/data/homeContent'
 import { cn } from '@/lib/cn'
 import { emptyFilters, type SearchFilters } from '@/lib/searchFilters'
 import { videoToListing } from '@/lib/videoListing'
+import type { Listing } from '@/types/catalogue'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
   runAiSearch,
@@ -34,6 +35,22 @@ import {
 type Mode = 'ai' | 'classic'
 
 /** Screen 4 — Search Results. */
+/**
+ * Drops repeated records, keeping the first.
+ *
+ * ⚠ The search endpoints can return the same item twice — the classic route
+ * returned id 29 twice for "Nike" — which would collide as React keys and
+ * show the consumer the same card side by side.
+ */
+function uniqueById(listings: Listing[]): Listing[] {
+  const seen = new Set<string>()
+  return listings.filter((listing) => {
+    if (seen.has(listing.id)) return false
+    seen.add(listing.id)
+    return true
+  })
+}
+
 export function SearchResultsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get('q')?.trim() ?? ''
@@ -116,11 +133,14 @@ export function SearchResultsPage() {
 
   // Registered business content and AI-discovered web cards are kept apart so
   // the two stay visually distinguishable (brief §05).
-  const businessResults = useMemo(() => registered.map(videoToListing), [registered])
+  const businessResults = useMemo(
+    () => uniqueById(registered.map(videoToListing)),
+    [registered],
+  )
   const externalResults = useMemo(
     // The brief caps external recommendations at three, and Classic Search
     // covers registered content only.
-    () => (mode === 'ai' ? webCards.slice(0, 3).map(videoToListing) : []),
+    () => (mode === 'ai' ? uniqueById(webCards.map(videoToListing)).slice(0, 3) : []),
     [webCards, mode],
   )
 

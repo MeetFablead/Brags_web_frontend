@@ -5,7 +5,7 @@ import { useAppSelector } from '@/store'
 import { useAddToBasket } from '@/hooks/useAddToBasket'
 import { useToggleWishlist } from '@/hooks/useToggleWishlist'
 import type { CallToAction, GuestGate, Listing } from '@/types/catalogue'
-import { Check, ExternalLink, Heart, Play } from 'lucide-react'
+import { Check, ExternalLink, Globe, Heart, ImageOff, Play } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -60,16 +60,26 @@ export function ListingCard({ listing, className, showShnouponBadge = false }: L
   const listingUrl = !isWebCard ? `/listing/${listing.id}` : null
   const priceLabel = formatPrice(listing)
 
+  // Every call to action but "shop" hands the consumer to the business's own
+  // site (brief §06), so it needs a real destination. Without one the card
+  // offers nothing rather than a button that silently does nothing.
+  const externalUrl = listing.cta === 'shop' ? undefined : listing.externalUrl
+  const openExternal = () => {
+    if (!externalUrl) return
+    window.open(externalUrl, '_blank', 'noopener,noreferrer')
+  }
+
   return (
     <>
       <article
         onClick={() => {
           if (listingUrl) navigate(listingUrl)
+          else openExternal()
         }}
         className={cn(
           'group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white',
           'shadow-sm transition hover:shadow-md',
-          listingUrl && 'cursor-pointer',
+          (listingUrl || externalUrl) && 'cursor-pointer',
           className,
         )}
       >
@@ -99,6 +109,32 @@ export function ListingCard({ listing, className, showShnouponBadge = false }: L
                 className="relative h-full w-full object-cover transition duration-300 group-hover:scale-105"
               />
             </>
+          ) : listing.imageIsPlaceholder ? (
+            /*
+             * No real artwork: every web card ships the same globe icon, and a
+             * missing image yields a grey square. Either one stretched to fill
+             * the tile reads as broken, so a link preview is drawn instead —
+             * the source domain is the useful fact an external result carries.
+             */
+            <div className="bg-tile flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
+              <span className="text-navy-800 grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm">
+                {isWebCard ? (
+                  <Globe className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <ImageOff className="h-5 w-5" aria-hidden="true" />
+                )}
+              </span>
+              {listing.sourceDomain ? (
+                <span className="text-navy-800 line-clamp-1 text-[12px] font-bold">
+                  {listing.sourceDomain}
+                </span>
+              ) : (
+                <span className="text-[11px] font-medium text-slate-500">
+                  {isWebCard ? 'External website' : 'No image available'}
+                </span>
+              )}
+              <span className="sr-only">{listing.title}</span>
+            </div>
           ) : (
             <img
               src={listing.imageUrl}
@@ -126,15 +162,28 @@ export function ListingCard({ listing, className, showShnouponBadge = false }: L
 
           {/* AI-discovered external content is marked so it stays distinguishable
             from registered business content (brief §05). */}
-          {isWebCard && (
-            <span
-              className="text-navy-800 absolute right-2 bottom-2 z-10 grid h-6 w-6 place-items-center rounded-md bg-white/90 shadow-sm"
-              title="External website"
-            >
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sr-only">External website</span>
-            </span>
-          )}
+          {isWebCard &&
+            (externalUrl ? (
+              <a
+                href={externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                title={`Open ${listing.subLabel ?? 'website'} in a new tab`}
+                className="text-navy-800 absolute right-2 bottom-2 z-10 grid h-6 w-6 place-items-center rounded-md bg-white/90 shadow-sm transition hover:bg-white"
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="sr-only">Open {listing.title} on its website</span>
+              </a>
+            ) : (
+              <span
+                className="text-navy-800 absolute right-2 bottom-2 z-10 grid h-6 w-6 place-items-center rounded-md bg-white/90 shadow-sm"
+                title="External website"
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="sr-only">External website</span>
+              </span>
+            ))}
 
           {listing.hasVideo && (
             <button
@@ -207,8 +256,17 @@ export function ListingCard({ listing, className, showShnouponBadge = false }: L
           )}
 
           {/* The publisher, which opens their profile. A web card has no seller
-              behind it, so there its name is only a label. */}
-          {listing.businessId ? (
+              behind it: the API repeats the product title in `brand_name`, so
+              printing it here would show the heading twice. The source site is
+              shown instead — the one fact an external result actually adds. */}
+          {isWebCard ? (
+            (listing.sourceDomain ?? listing.subLabel) && (
+              <p className="flex items-center gap-1 text-[11px] text-slate-500">
+                <ExternalLink className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                <span className="line-clamp-1">{listing.sourceDomain ?? listing.subLabel}</span>
+              </p>
+            )
+          ) : listing.businessId ? (
             <p className="text-[11px] text-slate-500">
               <Link
                 to={`/business/${listing.businessId}`}
@@ -233,27 +291,51 @@ export function ListingCard({ listing, className, showShnouponBadge = false }: L
               <Check className="h-3 w-3" aria-hidden="true" />
               Already in Basket
             </Link>
-          ) : (
+          ) : externalUrl ? (
+            /*
+             * A real anchor, not a button: the consumer can middle-click or
+             * copy the destination, and it is obvious where it leads.
+             */
+            <a
+              href={externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className={cn(
+                'mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-slate-900 transition',
+                isWebCard ? 'bg-website hover:bg-website-hover' : 'bg-basket hover:bg-basket-hover',
+              )}
+            >
+              {CTA_LABEL[listing.cta]}
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
+          ) : listing.cta === 'shop' ? (
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation()
-                // Only "Add to Basket" collects the item; the other calls to
-                // action hand the consumer over to the business's own site
-                // (brief §06).
-                if (listing.cta === 'shop' && !add(listing)) {
-                  setGate('add items to your Basket')
-                }
+                if (!add(listing)) setGate('add items to your Basket')
               }}
               disabled={adding}
               aria-busy={adding}
               className={cn(
                 'mt-2.5 w-full rounded-full px-3 py-1.5 text-[11px] font-semibold text-slate-900 transition disabled:cursor-default disabled:opacity-70',
-                isWebCard ? 'bg-website hover:bg-website-hover' : 'bg-basket hover:bg-basket-hover',
+                'bg-basket hover:bg-basket-hover',
               )}
             >
               {adding ? 'Adding...' : CTA_LABEL[listing.cta]}
             </button>
+          ) : (
+            /*
+             * No destination came back for this card, so the action is shown
+             * as unavailable rather than as a button that does nothing.
+             */
+            <span
+              className="mt-2.5 flex w-full cursor-not-allowed items-center justify-center rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-400"
+              title="This listing has no website link"
+            >
+              Link unavailable
+            </span>
           )}
         </div>
       </article>

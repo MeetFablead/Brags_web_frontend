@@ -53,6 +53,23 @@ export interface Listing {
   shnouponCode?: string
   /** Sub-label used by web cards in place of a price, e.g. "Official website". */
   subLabel?: string
+  /**
+   * Where a non-`shop` call to action sends the consumer: the business's own
+   * page for this product. Absent when the feed supplied no destination, in
+   * which case the card must not offer the action at all.
+   */
+  externalUrl?: string
+  /**
+   * The source site for a web card, e.g. "nike.com". Shown in place of a
+   * business name, which an external result does not have.
+   */
+  sourceDomain?: string
+  /**
+   * True when `imageUrl` is a stand-in rather than a picture of the item — a
+   * grey placeholder, or the generic icon the API returns for every web card.
+   * The card draws a link preview instead of stretching it to fill the tile.
+   */
+  imageIsPlaceholder?: boolean
 }
 
 /** A single image or video in a listing's gallery. */

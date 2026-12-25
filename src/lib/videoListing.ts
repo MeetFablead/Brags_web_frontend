@@ -153,9 +153,38 @@ export function feedToBusinesses(items: VideoItem[]): BusinessSummary[] {
 }
 
 /**
- * Adapts a feed record to the `Listing` shape the existing cards and grids
- * render. Keeps the transport model out of the presentation components.
+ * The generic artwork the API returns for *every* external result.
+ *
+ * ⚠ This is not a picture of the product: `thumbnail_url`, `avatar_url` and
+ * `images[0]` on a web card are all the same globe icon. Stretched to fill a
+ * card it reads as a broken or enormous image, so it is treated as "no image"
+ * and the card draws a link preview instead.
  */
+const GENERIC_WEB_CARD_ICON = /\/images\/web_card_icon\.png$/i
+
+function isGenericArtwork(url: string): boolean {
+  return GENERIC_WEB_CARD_ICON.test(url.split(/[?#]/)[0])
+}
+
+/**
+ * The site a web card came from, e.g. "nike.com".
+ *
+ * Prefers the API's own `website_domain`, falling back to the host of
+ * `destination_link` when it is missing.
+ */
+function sourceDomainOf(item: VideoItem): string | undefined {
+  const domain = item.website_domain?.trim()
+  if (domain) return domain.replace(/^www\./i, '')
+
+  const link = item.destination_link?.trim()
+  if (!link) return undefined
+  try {
+    return new URL(link).hostname.replace(/^www\./i, '')
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * The id that addresses the publisher's public profile.
  *
@@ -169,9 +198,15 @@ function profileId(item: VideoItem): string | undefined {
   return undefined
 }
 
+/**
+ * Adapts a feed record to the `Listing` shape the existing cards and grids
+ * render. Keeps the transport model out of the presentation components.
+ */
 export function videoToListing(item: VideoItem): Listing {
   const { price, priceMode, currency } = parsePrice(item.price)
   const isWebCard = item.is_web_card
+  const poster = pickPosterImage(item)
+  const domain = sourceDomainOf(item)
 
   return {
     id: String(item.id),
@@ -181,7 +216,7 @@ export function videoToListing(item: VideoItem): Listing {
     price,
     priceMode,
     currency,
-    imageUrl: pickPosterImage(item),
+    imageUrl: poster,
     posterVideoUrl: pickPosterVideo(item),
     videoUrl: item.video_url || undefined,
     hasVideo: Boolean(item.video_url),
@@ -191,9 +226,14 @@ export function videoToListing(item: VideoItem): Listing {
     cta: isWebCard ? 'website' : 'shop',
     offer: item.shnoupon_code ? 'Shnoupon' : undefined,
     shnouponCode: item.shnoupon_code || undefined,
-    subLabel: isWebCard
-      ? item.website_name || item.website_domain || 'External website'
-      : undefined,
+    // Where a non-`shop` call to action sends the consumer. Without this the
+    // card's "View Website" button has nothing to open.
+    externalUrl: item.destination_link?.trim() || undefined,
+    // `website_name` is often just the product title repeated, which would
+    // print the heading twice; the domain is the one fact a web card adds.
+    subLabel: isWebCard ? domain || item.website_name?.trim() || 'External website' : undefined,
+    sourceDomain: isWebCard ? domain : undefined,
+    imageIsPlaceholder: poster === PLACEHOLDER_IMAGE || isGenericArtwork(poster),
   }
 }
 
