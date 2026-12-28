@@ -120,7 +120,9 @@ const cmsSlice = createSlice({
 export const { clearNewsletterState } = cmsSlice.actions
 
 export const selectSiteConfig = (state: RootState) => state.cms.siteConfig
+export const selectSiteStatus = (state: RootState) => state.cms.siteStatus
 export const selectHomepageContent = (state: RootState) => state.cms.homepage
+export const selectHomepageStatus = (state: RootState) => state.cms.homepageStatus
 export const selectNewsletterStatus = (state: RootState) => state.cms.newsletterStatus
 export const selectNewsletterError = (state: RootState) => state.cms.newsletterError
 

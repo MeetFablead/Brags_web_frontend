@@ -5,7 +5,7 @@ import { ExploreShnoupSheet } from '@/components/modals/ExploreShnoupSheet'
 import { navLinks as defaultNavLinks } from '@/data/homeContent'
 import { useOnClickOutside } from '@/hooks/useOnClickOutside'
 import { useAppSelector } from '@/store'
-import { selectSiteConfig } from '@/store/cmsSlice'
+import { selectSiteConfig, selectSiteStatus } from '@/store/cmsSlice'
 import { isBroadLocation, selectSelectedLocation } from '@/store/locationSlice'
 import { ArrowRight, ChevronDown, Menu } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
@@ -17,6 +17,8 @@ export function MainNav() {
   const navRef = useRef<HTMLElement>(null)
   const closeTimerRef = useRef<number | null>(null)
   const siteConfig = useAppSelector(selectSiteConfig)
+  const siteStatus = useAppSelector(selectSiteStatus)
+  const navLoading = !siteConfig && (siteStatus === 'idle' || siteStatus === 'loading')
   const selectedLocation = useAppSelector(selectSelectedLocation)
   const broadLocation = isBroadLocation(selectedLocation)
   const rawLinks: SiteNavLink[] = siteConfig?.navigation_links?.length
@@ -93,20 +95,24 @@ export function MainNav() {
         </button>
 
         <ul className="no-scrollbar flex min-w-0 flex-1 items-center gap-5 overflow-x-auto lg:gap-7">
-          {links.map(({ label, to }) => (
-            <li key={label}>
-              <NavLink
-                to={to}
-                className={({ isActive }) =>
-                  `hover:text-accent-600 text-[13px] font-medium whitespace-nowrap transition ${
-                    isActive ? 'text-accent-600' : 'text-slate-700'
-                  }`
-                }
-              >
-                {label}
-              </NavLink>
-            </li>
-          ))}
+          {navLoading
+            ? Array.from({ length: 6 }, (_, index) => (
+                <li key={index} className="h-4 w-16 animate-pulse rounded bg-slate-200" />
+              ))
+            : links.map(({ label, to }) => (
+                <li key={label}>
+                  <NavLink
+                    to={to}
+                    className={({ isActive }) =>
+                      `hover:text-accent-600 text-[13px] font-medium whitespace-nowrap transition ${
+                        isActive ? 'text-accent-600' : 'text-slate-700'
+                      }`
+                    }
+                  >
+                    {label}
+                  </NavLink>
+                </li>
+              ))}
         </ul>
 
         <button

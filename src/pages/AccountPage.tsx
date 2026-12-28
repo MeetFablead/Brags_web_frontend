@@ -167,7 +167,7 @@ export function AccountPage() {
         </button>
 
         <a
-          href="https://business.brags.co.uk"
+          href="https://staging.shnoup.com/brags-business/login"
           target="_blank"
           rel="noopener noreferrer"
           className="hover:border-accent-400 flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 transition hover:shadow-md"

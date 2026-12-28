@@ -1,7 +1,7 @@
 import { heroImages } from '@/data/homeContent'
 import { useVoiceSearch } from '@/hooks/useVoiceSearch'
 import { useAppSelector } from '@/store'
-import { selectHomepageContent } from '@/store/cmsSlice'
+import { selectHomepageContent, selectHomepageStatus } from '@/store/cmsSlice'
 import { ArrowRight, Mic, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -10,6 +10,7 @@ export function HeroBanner() {
   const [wynQuery, setWynQuery] = useState('')
   const navigate = useNavigate()
   const homepage = useAppSelector(selectHomepageContent)
+  const homepageStatus = useAppSelector(selectHomepageStatus)
   const hero = homepage?.sections?.hero_banner ?? homepage?.hero
 
   const submitWyn = (text: string) => {
@@ -21,6 +22,16 @@ export function HeroBanner() {
     setWynQuery(transcript)
     submitWyn(transcript)
   })
+
+  if (!homepage && (homepageStatus === 'idle' || homepageStatus === 'loading')) {
+    return (
+      <section
+        aria-busy="true"
+        aria-label="Loading hero banner"
+        className="bg-navy-800 h-[210px] w-full animate-pulse rounded-xl sm:h-[250px] lg:h-[300px]"
+      />
+    )
+  }
 
   if (hero?.visible === false) return null
 

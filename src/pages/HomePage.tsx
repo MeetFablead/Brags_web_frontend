@@ -13,7 +13,11 @@ import { RegistrationPrompt } from '@/components/home/RegistrationPrompt'
 import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
-import { fetchHomepageContent, selectHomepageContent } from '@/store/cmsSlice'
+import {
+  fetchHomepageContent,
+  selectHomepageContent,
+  selectHomepageStatus,
+} from '@/store/cmsSlice'
 import {
   fetchVideos,
   selectVideos,
@@ -48,8 +52,10 @@ export function HomePage() {
   const dispatch = useAppDispatch()
   const signedIn = useAppSelector(selectIsAuthenticated)
   const videos = useAppSelector(selectVideos)
-  const featuredHeading =
-    useAppSelector(selectHomepageContent)?.sections?.section_headings?.featured_discoveries
+  const homepage = useAppSelector(selectHomepageContent)
+  const homepageStatus = useAppSelector(selectHomepageStatus)
+  const cmsReady = Boolean(homepage) || homepageStatus === 'failed'
+  const featuredHeading = homepage?.sections?.section_headings?.featured_discoveries
 
   useEffect(() => {
     dispatch(fetchHomepageContent())
@@ -107,7 +113,7 @@ export function HomePage() {
         />
       )}
 
-      <PromoBanners />
+      {cmsReady && <PromoBanners />}
 
       <LocalBusinesses />
 
@@ -128,20 +134,24 @@ export function HomePage() {
         />
       )}
 
-      <HowItWorks />
+      {cmsReady && (
+        <>
+          <HowItWorks />
 
-      <div className="flex flex-col gap-3.5 sm:gap-5">
-        <OurStoryBanner />
+          <div className="flex flex-col gap-3.5 sm:gap-5">
+            <OurStoryBanner />
 
-        <div className="grid gap-3.5 sm:gap-5 lg:grid-cols-2">
-          <DailyBragBanner />
-          <BragDropBanner />
-        </div>
-      </div>
+            <div className="grid gap-3.5 sm:gap-5 lg:grid-cols-2">
+              <DailyBragBanner />
+              <BragDropBanner />
+            </div>
+          </div>
 
-      <RegistrationPrompt />
+          <RegistrationPrompt />
 
-      <NewsletterStrip />
+          <NewsletterStrip />
+        </>
+      )}
     </div>
   )
 }
