@@ -1,6 +1,7 @@
 import { getApiErrorMessage } from '@/api/client'
 import {
   fetchShnoupons,
+  isMissingListingError,
   revealShnoupon,
   type Shnoupon,
   type ShnouponsPagination,
@@ -146,6 +147,19 @@ const shnouponsSlice = createSlice({
       .addCase(revealShnouponCode.rejected, (state, action) => {
         state.revealingId = null
         if (action.meta.aborted) return
+
+        /*
+         * "Shnoupon listing not found." means the offer has no product behind
+         * it, so it can never be revealed. Drop it rather than leaving a card
+         * that fails every time it is pressed — the discount-key filter in the
+         * component catches most of these, and this catches the rest.
+         */
+        if (isMissingListingError(action.payload)) {
+          state.items = state.items.filter((item) => item.id !== action.meta.arg)
+          state.revealError = null
+          return
+        }
+
         state.revealError = action.payload ?? 'Could not reveal this Shnoupon.'
       })
   },

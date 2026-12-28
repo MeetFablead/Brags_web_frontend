@@ -1,6 +1,13 @@
-import { formatShnouponValue, isShnouponActive, type Shnoupon } from '@/api/shnoupons'
+import {
+  discountKey,
+  formatShnouponValue,
+  isListedShnoupon,
+  isShnouponActive,
+  type Shnoupon,
+} from '@/api/shnoupons'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
+import { selectBrowseVideos, selectBrowseVideosStatus } from '@/store/catalogueSlice'
 import {
   clearRevealError,
   clearShnouponsError,
@@ -28,6 +35,28 @@ function formatEnds(shnoupon: Shnoupon): string | null {
   return Number.isNaN(end) ? null : `Ends ${dateFormat.format(end)}`
 }
 
+/**
+ * Whether to render this section at all.
+ *
+ * ⚠ OFF deliberately. `GET shnoupons` returns offers that have no listing
+ * behind them — revealing one fails with "Shnoupon listing not found." — and
+ * the payload carries **no listing reference of any kind**: no `video_id`, no
+ * `listing_id`, and no query parameter or sub-route exposes one (probed:
+ * `?listed=1`, `?with_listing=1`, `?include=listing`, `shnoupons/{id}`,
+ * `shnoupons/{id}/listing` — all either ignored or 404).
+ *
+ * Joining on discount type and value was tried and is NOT safe: two unrelated
+ * offers worth the same amount collide, which put a bogus "15% off / new
+ * coupon" card on the page. There is no client-side signal that separates a
+ * real offer from an orphan.
+ *
+ * Restore by flipping this to `true` once the API returns the listing id —
+ * `isListedShnoupon` can then match on that instead of the discount key. The
+ * product-attached Shnoupons further down the page are unaffected and still
+ * show; those come from the listings feed, so they are real by construction.
+ */
+const SHOW_PLATFORM_SHNOUPONS = false
+
 interface PlatformShnouponsProps {
   /** Opens the sign-in prompt; revealing a code needs a bearer token. */
   onRequireSignIn: () => void
@@ -49,14 +78,43 @@ export function PlatformShnoupons({ onRequireSignIn }: PlatformShnouponsProps) {
   const revealingId = useAppSelector(selectShnouponRevealingId)
   const revealError = useAppSelector(selectShnouponRevealError)
   const copiedCode = useAppSelector(selectShnouponCopiedCode)
+  const videos = useAppSelector(selectBrowseVideos)
+  const videosStatus = useAppSelector(selectBrowseVideosStatus)
 
   useEffect(() => {
+    // No request while the section is off: nothing would be rendered with it.
+    if (!SHOW_PLATFORM_SHNOUPONS) return
     const promise = dispatch(loadShnoupons())
     return () => promise.abort()
   }, [dispatch])
 
-  // An expired offer is noise: the list is public and not filtered server-side.
-  const active = useMemo(() => shnoupons.filter((item) => isShnouponActive(item)), [shnoupons])
+  /*
+   * Which discounts a real listing actually advertises. `GET shnoupons` gives
+   * no listing reference, so this is the only join available — see
+   * `isListedShnoupon`.
+   */
+  const listedKeys = useMemo(() => {
+    const keys = new Set<string>()
+    for (const item of videos) {
+      if (!item.shnoupon_code?.trim()) continue
+      const key = discountKey(item.shnoupon_discount_type, item.shnoupon_discount_value)
+      if (key !== null) keys.add(key)
+    }
+    return keys
+  }, [videos])
+
+  // The feed is what says which offers are real, so nothing is filtered out
+  // until it has arrived — otherwise the section would blank on a slow load.
+  const feedReady = videosStatus === 'succeeded'
+
+  const active = useMemo(() => {
+    // An expired offer is noise: this list is public and not filtered server-side.
+    const live = shnoupons.filter((item) => isShnouponActive(item))
+    if (!feedReady) return live
+    // An offer with no listing behind it cannot be revealed at all, so it is
+    // not shown rather than failing when the consumer presses it.
+    return live.filter((item) => isListedShnoupon(item, listedKeys))
+  }, [shnoupons, feedReady, listedKeys])
 
   const reveal = (shnoupon: Shnoupon) => {
     if (!signedIn) {
@@ -75,7 +133,10 @@ export function PlatformShnoupons({ onRequireSignIn }: PlatformShnouponsProps) {
     }
   }
 
-  const isLoading = status === 'loading' && shnoupons.length === 0
+  const isLoading = (status === 'loading' || !feedReady) && shnoupons.length === 0
+
+  // See SHOW_PLATFORM_SHNOUPONS: the list cannot be trusted yet.
+  if (!SHOW_PLATFORM_SHNOUPONS) return null
 
   // Nothing loaded, nothing failed, nothing live — the section has no purpose.
   if (!isLoading && error === null && active.length === 0) return null

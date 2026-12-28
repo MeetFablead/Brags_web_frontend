@@ -124,3 +124,44 @@ export function isShnouponActive(shnoupon: Shnoupon, now = Date.now()): boolean 
   if (!Number.isNaN(end) && now > end) return false
   return true
 }
+
+/**
+ * A comparable key for a discount, e.g. "percentage:15" or "fixed:30".
+ *
+ * ⚠ `discount_value` is a decimal string here ("30.00") but a number on a feed
+ * item (`shnoupon_discount_value: 30`), so both are normalised through
+ * `Number` before comparing. A plain string compare would never match.
+ */
+export function discountKey(
+  type: string | null | undefined,
+  value: string | number | null | undefined,
+): string | null {
+  const normalisedType = typeof type === 'string' ? type.trim().toLowerCase() : ''
+  if (normalisedType === '') return null
+  const amount = Number(value)
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  return `${normalisedType}:${amount}`
+}
+
+/**
+ * Whether a Shnoupon is attached to a listing a consumer can actually open.
+ *
+ * ⚠ `GET shnoupons` carries no listing reference at all, so there is no direct
+ * way to ask. The only signal available to the client is that a listing which
+ * advertises a Shnoupon repeats its discount type and value, so the two are
+ * joined on that. A Shnoupon with no match is an orphan: revealing it fails
+ * with "Shnoupon listing not found." and it must not be offered.
+ *
+ * ⚠ This is a heuristic, not an identity check — two Shnoupons worth the same
+ * share a key. It is the best that can be done until the API returns the
+ * listing id, which is the proper fix.
+ */
+export function isListedShnoupon(shnoupon: Shnoupon, listedKeys: Set<string>): boolean {
+  const key = discountKey(shnoupon.discount_type, shnoupon.discount_value)
+  return key !== null && listedKeys.has(key)
+}
+
+/** The server's way of saying a Shnoupon has no listing behind it. */
+export function isMissingListingError(message: string | null | undefined): boolean {
+  return typeof message === 'string' && /listing not found/i.test(message)
+}
