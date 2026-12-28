@@ -2,7 +2,7 @@ import { findCouponByCode, formatCouponValue, isCouponRedeemable } from '@/api/c
 import { PlatformShnoupons } from '@/components/catalogue/PlatformShnoupons'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
-import { videoToListing } from '@/lib/videoListing'
+import { isRegisteredListing, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
 import {
@@ -75,7 +75,10 @@ export function ShnouponsPage() {
   const offers = useMemo<Offer[]>(
     () =>
       videos
-        .filter((item) => item.shnoupon_code.trim().length > 0)
+        // A Shnoupon belongs to a business on the platform. Web cards are
+        // scraped sites, so a code on one is not an offer anyone can honour.
+        .filter(isRegisteredListing)
+        .filter((item) => (item.shnoupon_code ?? '').trim().length > 0)
         .map((item) => {
           const listing = videoToListing(item)
           const coupon = findCouponByCode(coupons, item.shnoupon_code)

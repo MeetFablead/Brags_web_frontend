@@ -228,17 +228,50 @@ export const fetchCategoryDetail = createAsyncThunk<
   }
 })
 
+/**
+ * How many pages of the feed to walk at most.
+ *
+ * `customer/videos` caps `per_page` at 50 however much is asked for, and the
+ * feed is ordered newest-first with external web cards heavily outnumbering
+ * real listings. On staging the newest 50 records hold 2 listings while three
+ * more sit on page 2, so a single page silently hides most of the catalogue.
+ * Walking a few pages is the only lever the client has: the endpoint offers no
+ * parameter that excludes web cards (`is_web_card`, `registered_only` and the
+ * like are all ignored).
+ */
+const FEED_MAX_PAGES = 3
+
 export const fetchVideos = createAsyncThunk<
   VideoFeedPage,
   VideoFeedParams | undefined,
   { rejectValue: string }
 >('catalogue/fetchVideos', async (params, { rejectWithValue, signal }) => {
   try {
-    const res = await fetchVideoFeed(params ?? {}, signal)
-    if (res.status === 'error' || !res.data) {
-      return rejectWithValue(res.message ?? 'Unable to load discoveries.')
+    const first = await fetchVideoFeed(params ?? {}, signal)
+    if (first.status === 'error' || !first.data) {
+      return rejectWithValue(first.message ?? 'Unable to load discoveries.')
     }
-    return res.data
+
+    const page = first.data
+    const totalPages = Math.min(page.pages ?? 1, FEED_MAX_PAGES)
+    if (totalPages <= 1) return page
+
+    // Pages are walked in order and appended; an id already seen is skipped,
+    // because a record can repeat across pages as the feed shifts.
+    const items = [...page.items]
+    const seen = new Set(items.map((item) => item.id))
+
+    for (let next = (page.current_page ?? 1) + 1; next <= totalPages; next += 1) {
+      const res = await fetchVideoFeed({ ...(params ?? {}), page: next }, signal)
+      if (res.status === 'error' || !res.data) break
+      for (const item of res.data.items) {
+        if (seen.has(item.id)) continue
+        seen.add(item.id)
+        items.push(item)
+      }
+    }
+
+    return { ...page, items }
   } catch (error) {
     return rejectWithValue(getApiErrorMessage(error, 'Unable to load discoveries.'))
   }

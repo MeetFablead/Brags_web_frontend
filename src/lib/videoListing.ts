@@ -21,8 +21,15 @@ const CURRENCY_BY_SYMBOL: Record<string, string> = {
  * than a number, so it is parsed back into the card's numeric model. A zero or
  * missing price is hidden rather than shown as £0.00 (design feedback, item 6).
  */
-function parsePrice(raw: string): { price?: number; priceMode: PriceMode; currency: string } {
-  const text = raw.trim()
+function parsePrice(raw: string | null | undefined): {
+  price?: number
+  priceMode: PriceMode
+  currency: string
+} {
+  // `VideoItem` declares `price` as a required string, but the wishlist and
+  // basket endpoints return leaner records that may omit it entirely. A
+  // missing price is "hidden", exactly like an empty one.
+  const text = (raw ?? '').trim()
   const symbol = Object.keys(CURRENCY_BY_SYMBOL).find((s) => text.includes(s))
   const currency = symbol ? CURRENCY_BY_SYMBOL[symbol] : 'GBP'
 
@@ -143,14 +150,29 @@ function pickPosterVideo(item: VideoItem): string | undefined {
 }
 
 /**
- * Whether a feed record belongs to a seller on the platform.
+ * Whether a feed record carries a seller id.
  *
- * Records without one are external web cards — a site scraped for discovery,
- * with no business behind it — so the product rows on the homepage and the
- * category pages leave them out.
+ * ⚠ This is *not* the same as "is a real listing". It once was — web cards
+ * arrived with no seller — but the API now returns records flagged
+ * `is_web_card: true` that also carry a `seller_id`, so this no longer
+ * excludes them. Use it only to decide whether a seller id is available to
+ * address; to keep web cards out of product rows use
+ * {@link isRegisteredListing}.
  */
 export function hasSeller(item: Pick<VideoItem, 'seller_id'>): boolean {
   return typeof item.seller_id === 'number' && item.seller_id > 0
+}
+
+/**
+ * Whether a record is a listing published by a business on the platform.
+ *
+ * Excludes external web cards — a site scraped for discovery — which belong
+ * in search results but not in the product rows, the Shnoupon row or the
+ * businesses row. Trusts the server's own `is_web_card` flag rather than
+ * inferring it from a missing seller.
+ */
+export function isRegisteredListing(item: Pick<VideoItem, 'seller_id' | 'is_web_card'>): boolean {
+  return item.is_web_card !== true && hasSeller(item)
 }
 
 /**
@@ -304,7 +326,9 @@ function buildGallery(item: VideoItem): GalleryItem[] {
   }
 
   // The video file often appears in `images` too; it is not a gallery still.
-  item.images.filter(isDisplayableImage).forEach((imageUrl, index) => {
+  // Guarded for the same reason as the price: not every endpoint sends
+  // `images`, and `.filter` on undefined throws.
+  ;(item.images ?? []).filter(isDisplayableImage).forEach((imageUrl, index) => {
     gallery.push({ id: `${item.id}-image-${index}`, imageUrl })
   })
 
