@@ -1,4 +1,5 @@
 import { apiClient } from '@/api/client'
+import type { SeoData } from '@/api/seo'
 
 export interface ApiCategory {
   id: number
@@ -54,6 +55,7 @@ export interface CategoryDetail {
   brands: CategoryBrand[]
   /** Category-specific refinements; Property, Vehicles, Jobs and Services only. */
   facets?: SearchFacet[]
+  seo?: SeoData
 }
 
 export interface CategoryDetailResponse {
@@ -200,6 +202,7 @@ export interface VideoItem {
   already_added_in_wishlist?: boolean
   /** Only returned by the search endpoint. */
   already_added_in_basket?: boolean
+  seo?: SeoData
 }
 
 export interface VideoFeedPage {

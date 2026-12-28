@@ -1,7 +1,8 @@
+import { SeoHead } from '@/components/common/SeoHead'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { dailyBragArticles, type DailyBragComment } from '@/data/dailyBragContent'
 import { ArrowLeft, ArrowRight, Calendar, Clock, MessageSquare, Share2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 /**
@@ -18,19 +19,6 @@ export function DailyBragArticlePage() {
   const [submittedNotice, setSubmittedNotice] = useState(false)
   const [shared, setShared] = useState(false)
   const [localComments, setLocalComments] = useState<DailyBragComment[]>([])
-
-  useEffect(() => {
-    if (!article) return
-    const prevTitle = document.title
-    document.title = article.seo.metaTitle
-    const metaDesc = document.querySelector('meta[name="description"]')
-    const prevDesc = metaDesc?.getAttribute('content') ?? ''
-    if (metaDesc) metaDesc.setAttribute('content', article.seo.metaDescription)
-    return () => {
-      document.title = prevTitle
-      if (metaDesc) metaDesc.setAttribute('content', prevDesc)
-    }
-  }, [article])
 
   if (!article) {
     return (
@@ -87,6 +75,17 @@ export function DailyBragArticlePage() {
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
+      <SeoHead
+        seo={{
+          meta_title: article.seo.metaTitle,
+          meta_description: article.seo.metaDescription,
+          og_title: article.seo.metaTitle,
+          og_description: article.seo.metaDescription,
+          og_image: article.featuredImage,
+          og_image_alt: article.featuredImageAlt,
+          canonical_url: `${window.location.origin}/daily-brag/${article.slug}`,
+        }}
+      />
       <PageHeader
         title={article.title}
         crumbs={[{ label: 'The Daily Brag', to: '/daily-brag' }, { label: article.title }]}

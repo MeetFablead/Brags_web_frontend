@@ -1,5 +1,6 @@
 import { destinationUrl, type VideoItem } from '@/api/catalogue'
 import { ListingComments } from '@/components/catalogue/ListingComments'
+import { SeoHead } from '@/components/common/SeoHead'
 import { BackButton } from '@/components/layout/BackButton'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { ReportContentSheet } from '@/components/modals/ReportContentSheet'
@@ -76,6 +77,7 @@ export function WebCardPage() {
 
   return (
     <div className="mx-auto w-full max-w-[900px] px-4 pt-4 pb-10 lg:max-w-[1280px]">
+      <SeoHead seo={item?.seo} />
       <div className="mb-4 flex items-center gap-3">
         <BackButton fallback="/search" />
         <span className="text-[13px] font-semibold text-slate-500">Back</span>

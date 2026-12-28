@@ -1,4 +1,5 @@
 import { ListingDetailPanel } from '@/components/catalogue/ListingDetailPanel'
+import { SeoHead } from '@/components/common/SeoHead'
 import { BackButton } from '@/components/layout/BackButton'
 import { getListing } from '@/data/listingContent'
 import { videoToListingDetail } from '@/lib/videoListing'
@@ -49,6 +50,7 @@ export function ListingPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1280px] px-4 pt-4 pb-10">
+      <SeoHead seo={current?.seo} />
       <div className="mb-4 flex items-center gap-3">
         <BackButton fallback="/search" />
         <span className="text-[13px] font-semibold text-slate-500">Back</span>

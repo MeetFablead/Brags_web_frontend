@@ -1,17 +1,23 @@
 import { BasketToast } from '@/components/catalogue/BasketToast'
+import { SeoHead } from '@/components/common/SeoHead'
 import { Footer } from '@/components/layout/Footer'
 import { Header } from '@/components/layout/Header'
 import { MainNav } from '@/components/layout/MainNav'
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
 import { useAccountSync } from '@/hooks/useAccountSync'
+import { useRouteSeo } from '@/hooks/useRouteSeo'
 import { useAppDispatch } from '@/store'
 import { fetchSiteConfig } from '@/store/cmsSlice'
 import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 
+const ENTITY_DETAIL_PREFIXES = ['/category/', '/listing/', '/web-card/', '/business/', '/daily-brag/']
+
 export function SiteLayout() {
   const { pathname } = useLocation()
   const dispatch = useAppDispatch()
+  const isEntityDetail = ENTITY_DETAIL_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  const routeSeo = useRouteSeo({ skip: isEntityDetail })
 
   useEffect(() => {
     dispatch(fetchSiteConfig())
@@ -27,6 +33,7 @@ export function SiteLayout() {
 
   return (
     <div className="bg-canvas flex min-h-screen flex-col">
+      <SeoHead seo={routeSeo} />
       <Header />
       <MainNav />
 

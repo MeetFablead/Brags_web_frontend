@@ -1,5 +1,6 @@
 import type { VideoItem } from '@/api/catalogue'
 import { apiClient } from '@/api/client'
+import type { SeoData } from '@/api/seo'
 
 /**
  * Brands (a.k.a. Local Businesses).
@@ -29,6 +30,7 @@ export interface Brand {
   categories?: string[]
   categories_raw?: string
   shnoupon_offers?: string[]
+  seo?: SeoData
 }
 
 export interface BrandsPage {
@@ -187,6 +189,7 @@ export interface BrandSeller {
   approved_brands?: { id?: number; brand_id?: number; store_name?: string; name?: string }[]
   /** Full published listings returned by `customer/brands/{id}/seller`. */
   videos?: VideoItem[]
+  seo?: SeoData
 }
 
 export interface BrandDetailResponse {

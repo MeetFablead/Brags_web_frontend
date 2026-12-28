@@ -6,6 +6,7 @@ import {
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
 import { filterAndSortListings } from '@/lib/filterListings'
 import { ShnouponCard } from '@/components/catalogue/ShnouponCard'
+import { SeoHead } from '@/components/common/SeoHead'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import type { VideoItem } from '@/api/catalogue'
@@ -313,8 +314,9 @@ export function BusinessProfilePage() {
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
+      <SeoHead seo={brandProfile?.seo ?? seller?.seo} />
       <PageHeader
-        title={name}
+        title={brandProfile?.seo?.h1_title ?? seller?.seo?.h1_title ?? name}
         crumbs={[{ label: businessesLabel, to: '/businesses' }, { label: name }]}
       />
 

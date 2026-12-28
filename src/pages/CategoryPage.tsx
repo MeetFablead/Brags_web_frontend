@@ -5,6 +5,7 @@ import {
 } from '@/components/catalogue/CollectionToolbar'
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
 import { ScrollableRow } from '@/components/common/ScrollableRow'
+import { SeoHead } from '@/components/common/SeoHead'
 import { SectionHeading } from '@/components/home/SectionHeading'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { categoryIcon } from '@/lib/categoryIcons'
@@ -178,8 +179,9 @@ export function CategoryPage() {
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
+      <SeoHead seo={current.seo} />
       <PageHeader
-        title={activeLabel ?? current.name}
+        title={activeLabel ?? current.seo?.h1_title ?? current.name}
         subtitle={resultsLabel}
         crumbs={
           activeLabel
