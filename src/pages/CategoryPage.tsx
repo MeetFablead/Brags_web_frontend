@@ -4,6 +4,7 @@ import {
   type PriceRangeOption,
 } from '@/components/catalogue/CollectionToolbar'
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
+import { ScrollableRow } from '@/components/common/ScrollableRow'
 import { SectionHeading } from '@/components/home/SectionHeading'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { categoryIcon } from '@/lib/categoryIcons'
@@ -227,8 +228,8 @@ export function CategoryPage() {
           <CategoryIcon className="h-5 w-5" aria-hidden="true" />
         </span>
 
-        <ul className="no-scrollbar flex min-w-0 gap-2 overflow-x-auto">
-          <li>
+        <ScrollableRow as="ul" className="flex gap-2" label="subcategories">
+          <li data-active={!activeSub}>
             <Link
               to={`/category/${current.slug}`}
               className={cn(
@@ -240,7 +241,7 @@ export function CategoryPage() {
             </Link>
           </li>
           {current.children.map((child) => (
-            <li key={child.id}>
+            <li key={child.id} data-active={activeSub === child.slug}>
               <Link
                 to={`/category/${current.slug}?sub=${encodeURIComponent(child.slug)}`}
                 className={cn(
@@ -254,7 +255,7 @@ export function CategoryPage() {
               </Link>
             </li>
           ))}
-        </ul>
+        </ScrollableRow>
       </div>
 
       <CollectionToolbar
