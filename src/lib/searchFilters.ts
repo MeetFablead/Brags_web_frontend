@@ -3,6 +3,8 @@ export interface SearchFilters {
   minPrice: string
   maxPrice: string
   shnouponsOnly: boolean
+  /** Category-specific filter (e.g. Property bedrooms, Vehicle fuel, Job type). */
+  attribute: string
 }
 
 export const emptyFilters: SearchFilters = {
@@ -10,4 +12,5 @@ export const emptyFilters: SearchFilters = {
   minPrice: '',
   maxPrice: '',
   shnouponsOnly: false,
+  attribute: '',
 }

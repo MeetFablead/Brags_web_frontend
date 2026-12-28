@@ -1,4 +1,10 @@
+import {
+  CollectionToolbar,
+  type ListingSortOption,
+  type PriceRangeOption,
+} from '@/components/catalogue/CollectionToolbar'
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
+import { filterAndSortListings } from '@/lib/filterListings'
 import { ShnouponCard } from '@/components/catalogue/ShnouponCard'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
@@ -115,6 +121,10 @@ export function BusinessProfilePage() {
   const feedLoading = feedStatus === 'idle' || feedStatus === 'loading'
 
   const [tab, setTab] = useState<Tab>('listings')
+  const [listQuery, setListQuery] = useState('')
+  const [listPriceRange, setListPriceRange] = useState<PriceRangeOption>('all')
+  const [listShnouponOnly, setListShnouponOnly] = useState(false)
+  const [listSort, setListSort] = useState<ListingSortOption>('relevance')
   const [gateOpen, setGateOpen] = useState(false)
   const [shared, setShared] = useState(false)
 
@@ -385,7 +395,28 @@ export function BusinessProfilePage() {
             <h3 className="text-navy-800 mb-3 text-[15px] font-extrabold">
               Published listings ({listingCount})
             </h3>
-            <ListingGrid listings={listings} showShnouponBadge />
+            {listings.length > 0 && (
+              <CollectionToolbar
+                query={listQuery}
+                onQueryChange={setListQuery}
+                placeholder={`Search ${name}'s listings...`}
+                priceRange={listPriceRange}
+                onPriceRangeChange={setListPriceRange}
+                shnouponOnly={listShnouponOnly}
+                onShnouponOnlyChange={setListShnouponOnly}
+                sort={listSort}
+                onSortChange={setListSort}
+              />
+            )}
+            <ListingGrid
+              listings={filterAndSortListings(listings, {
+                query: listQuery,
+                priceRange: listPriceRange,
+                shnouponOnly: listShnouponOnly,
+                sort: listSort,
+              })}
+              showShnouponBadge
+            />
           </>
         )}
 

@@ -13,6 +13,7 @@ import {
 } from '@/store/catalogueSlice'
 import { loadCoupons, selectCoupons } from '@/store/couponsSlice'
 import type { Listing } from '@/types/catalogue'
+import { Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { FaArrowUpRightFromSquare, FaCheck, FaCopy, FaLock } from 'react-icons/fa6'
 import { Link } from 'react-router-dom'
@@ -55,6 +56,9 @@ export function ShnouponsPage() {
   const coupons = useAppSelector(selectCoupons)
 
   const [gateOpen, setGateOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('All')
+  const [sort, setSort] = useState<'featured' | 'az'>('featured')
 
   useEffect(() => {
     const promise = dispatch(fetchBrowseVideos({ page: 1, per_page: FEED_PER_PAGE }))
@@ -91,8 +95,28 @@ export function ShnouponsPage() {
     [videos, coupons],
   )
 
-  // Every offer is shown: the app's Offers page carries no category filter.
-  const visible = offers
+  const categories = useMemo(
+    () => ['All', ...Array.from(new Set(offers.map((o) => o.category)))],
+    [offers],
+  )
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = offers.filter((o) => {
+      if (categoryFilter !== 'All' && o.category !== categoryFilter) return false
+      if (
+        q &&
+        !o.title.toLowerCase().includes(q) &&
+        !o.listing.businessName.toLowerCase().includes(q) &&
+        !o.category.toLowerCase().includes(q)
+      ) {
+        return false
+      }
+      return true
+    })
+    if (sort === 'az') list.sort((a, b) => a.title.localeCompare(b.title))
+    return list
+  }, [offers, query, categoryFilter, sort])
 
   const loading = videosStatus === 'loading'
 
@@ -113,6 +137,50 @@ export function ShnouponsPage() {
 
       {/* The platform's own offers, which are records in their own right. */}
       <PlatformShnoupons onRequireSignIn={() => setGateOpen(true)} />
+
+      {offers.length > 0 && (
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search offers or businesses..."
+              aria-label="Search Shnoupons"
+              className="focus:border-accent-500 h-10 w-full rounded-full border border-slate-300 bg-white pr-4 pl-9 text-[13px] outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label="Filter offers by category"
+              className="h-10 rounded-full border border-slate-300 bg-white px-4 text-[13px] font-medium text-slate-700 outline-none"
+            >
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat === 'All' ? 'All categories' : cat}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as 'featured' | 'az')}
+              aria-label="Sort offers"
+              className="h-10 rounded-full border border-slate-300 bg-white px-4 text-[13px] font-medium text-slate-700 outline-none"
+            >
+              <option value="featured">Sort: Featured</option>
+              <option value="az">Name: A to Z</option>
+            </select>
+          </div>
+        </div>
+      )}
 
       {videosError && (
         <p

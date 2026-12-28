@@ -1,6 +1,12 @@
 import type { ApiCategory } from '@/api/catalogue'
+import {
+  CollectionToolbar,
+  type ListingSortOption,
+  type PriceRangeOption,
+} from '@/components/catalogue/CollectionToolbar'
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { filterAndSortListings } from '@/lib/filterListings'
 import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
@@ -20,7 +26,7 @@ import {
   selectRecentlyViewedError,
   selectRecentlyViewedStatus,
 } from '@/store/recentlyViewedSlice'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 const TITLES: Record<string, { title: string; subtitle: string }> = {
@@ -61,6 +67,10 @@ function resolveCategory(categories: ApiCategory[], type: string): ApiCategory |
 export function BrowsePage() {
   const { type = 'products' } = useParams()
   const dispatch = useAppDispatch()
+  const [query, setQuery] = useState('')
+  const [priceRange, setPriceRange] = useState<PriceRangeOption>('all')
+  const [shnouponOnly, setShnouponOnly] = useState(false)
+  const [sort, setSort] = useState<ListingSortOption>('relevance')
   const meta = TITLES[type] ?? { title: 'Browse', subtitle: 'Discover registered businesses' }
 
   // Recently viewed has its own endpoint; the rest come from the shared feed.
@@ -167,6 +177,20 @@ export function BrowsePage() {
         </p>
       )}
 
+      {!loading && listings.length > 0 && (
+        <CollectionToolbar
+          query={query}
+          onQueryChange={setQuery}
+          placeholder={`Search ${meta.title.toLowerCase()}...`}
+          priceRange={priceRange}
+          onPriceRangeChange={setPriceRange}
+          shnouponOnly={shnouponOnly}
+          onShnouponOnlyChange={setShnouponOnly}
+          sort={sort}
+          onSortChange={setSort}
+        />
+      )}
+
       {loading && listings.length === 0 ? (
         <div aria-busy="true" className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {Array.from({ length: 10 }, (_, index) => (
@@ -179,7 +203,7 @@ export function BrowsePage() {
         </div>
       ) : (
         <ListingGrid
-          listings={listings}
+          listings={filterAndSortListings(listings, { query, priceRange, shnouponOnly, sort })}
           emptyMessage={
             categoryMissing
               ? 'This section is not available yet. Try another category.'

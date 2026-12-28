@@ -1,3 +1,4 @@
+import type { SiteNavLink } from '@/api/cms'
 import swipeHandIcon from '@/assets/bottombarlogo.png'
 import { CategoriesMenu } from '@/components/layout/CategoriesMenu'
 import { ExploreShnoupSheet } from '@/components/modals/ExploreShnoupSheet'
@@ -15,7 +16,15 @@ export function MainNav() {
   const navRef = useRef<HTMLElement>(null)
   const closeTimerRef = useRef<number | null>(null)
   const siteConfig = useAppSelector(selectSiteConfig)
-  const links = siteConfig?.navigation_links?.length ? siteConfig.navigation_links : defaultNavLinks
+  const rawLinks: SiteNavLink[] = siteConfig?.navigation_links?.length
+    ? siteConfig.navigation_links
+    : defaultNavLinks
+  const links = rawLinks
+    .filter((item) => item.visible !== false)
+    .map((item) => ({
+      label: item.label,
+      to: item.url ?? item.to ?? '/',
+    }))
 
   const cancelClose = useCallback(() => {
     if (closeTimerRef.current !== null) {

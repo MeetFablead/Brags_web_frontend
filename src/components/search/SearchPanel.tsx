@@ -24,15 +24,15 @@ import {
 export type SearchMode = 'ai' | 'classic'
 
 const TABS: { mode: SearchMode; label: string }[] = [
-  { mode: 'ai', label: 'AI Search (default)' },
+  { mode: 'ai', label: 'Ask Wyn (default)' },
   { mode: 'classic', label: 'Classic Search' },
 ]
 
 const COPY: Record<SearchMode, { prompt: string; placeholder: string; action: string }> = {
   ai: {
-    prompt: 'Tell us what you are looking for',
+    prompt: 'Ask Wyn what you are looking for',
     placeholder: 'A romantic weekend away for under £300...',
-    action: 'Search with AI',
+    action: 'Ask Wyn',
   },
   classic: {
     prompt: 'Search products, services, experiences and businesses',

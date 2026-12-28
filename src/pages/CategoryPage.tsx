@@ -1,7 +1,13 @@
+import {
+  CollectionToolbar,
+  type ListingSortOption,
+  type PriceRangeOption,
+} from '@/components/catalogue/CollectionToolbar'
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
 import { SectionHeading } from '@/components/home/SectionHeading'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { cn } from '@/lib/cn'
+import { filterAndSortListings } from '@/lib/filterListings'
 import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
@@ -19,13 +25,17 @@ import {
   selectCategoryVideosError,
   selectCategoryVideosStatus,
 } from '@/store/catalogueSlice'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 export function CategoryPage() {
   const { slug = '' } = useParams()
   const [searchParams] = useSearchParams()
   const activeSub = searchParams.get('sub')
+  const [query, setQuery] = useState('')
+  const [priceRange, setPriceRange] = useState<PriceRangeOption>('all')
+  const [shnouponOnly, setShnouponOnly] = useState(false)
+  const [sort, setSort] = useState<ListingSortOption>('relevance')
 
   const dispatch = useAppDispatch()
   const categories = useAppSelector(selectCategories)
@@ -233,6 +243,18 @@ export function CategoryPage() {
         </ul>
       </div>
 
+      <CollectionToolbar
+        query={query}
+        onQueryChange={setQuery}
+        placeholder={`Search in ${activeLabel ?? current.name}...`}
+        priceRange={priceRange}
+        onPriceRangeChange={setPriceRange}
+        shnouponOnly={shnouponOnly}
+        onShnouponOnlyChange={setShnouponOnly}
+        sort={sort}
+        onSortChange={setSort}
+      />
+
       {listingsLoading ? (
         <div aria-busy="true" className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {Array.from({ length: 10 }, (_, index) => (
@@ -245,21 +267,30 @@ export function CategoryPage() {
         </div>
       ) : groupedChildren.length > 0 ? (
         <div className="space-y-10">
-          {groupedChildren.map(({ child, childListings }) => (
-            <section key={child.id} aria-labelledby={`cat-child-${child.id}`}>
-              <SectionHeading
-                id={`cat-child-${child.id}`}
-                title={child.name}
-                actionLabel="See all"
-                actionTo={`/category/${current.slug}?sub=${encodeURIComponent(child.slug)}`}
-              />
-              <ListingGrid listings={childListings.slice(0, 5)} />
-            </section>
-          ))}
+          {groupedChildren.map(({ child, childListings }) => {
+            const filteredChild = filterAndSortListings(childListings, {
+              query,
+              priceRange,
+              shnouponOnly,
+              sort,
+            })
+            if (filteredChild.length === 0) return null
+            return (
+              <section key={child.id} aria-labelledby={`cat-child-${child.id}`}>
+                <SectionHeading
+                  id={`cat-child-${child.id}`}
+                  title={child.name}
+                  actionLabel="See all"
+                  actionTo={`/category/${current.slug}?sub=${encodeURIComponent(child.slug)}`}
+                />
+                <ListingGrid listings={filteredChild.slice(0, 5)} />
+              </section>
+            )
+          })}
         </div>
       ) : (
         <ListingGrid
-          listings={listings}
+          listings={filterAndSortListings(listings, { query, priceRange, shnouponOnly, sort })}
           emptyMessage="Nothing has been published in this category yet."
         />
       )}

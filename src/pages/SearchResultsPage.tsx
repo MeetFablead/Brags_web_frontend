@@ -1,9 +1,11 @@
+import type { ListingSortOption } from '@/components/catalogue/CollectionToolbar'
 import { ListingCard } from '@/components/catalogue/ListingCard'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { FilterSheet } from '@/components/modals/FilterSheet'
 import { LocationPickerSheet } from '@/components/modals/LocationPickerSheet'
 import { suggestedSearches } from '@/data/homeContent'
 import { cn } from '@/lib/cn'
+import { filterAndSortListings } from '@/lib/filterListings'
 import { emptyFilters, type SearchFilters } from '@/lib/searchFilters'
 import { videoToListing } from '@/lib/videoListing'
 import type { Listing } from '@/types/catalogue'
@@ -56,7 +58,8 @@ export function SearchResultsPage() {
   const query = searchParams.get('q')?.trim() ?? ''
   const mode: Mode = searchParams.get('mode') === 'classic' ? 'classic' : 'ai'
 
-  const [location, setLocation] = useState(searchParams.get('location') ?? 'United Kingdom')
+  const [location, setLocation] = useState(searchParams.get('location') ?? 'UK-Wide')
+  const [sort, setSort] = useState<ListingSortOption>('relevance')
   const [filters, setFilters] = useState<SearchFilters>({
     ...emptyFilters,
     category: searchParams.get('category') ?? emptyFilters.category,
@@ -89,10 +92,11 @@ export function SearchResultsPage() {
   const payload = useMemo<AiSearchPayload>(() => {
     const min = filters.minPrice.trim()
     const max = filters.maxPrice.trim()
+    const effectiveQuery = filters.attribute ? `${query} ${filters.attribute}`.trim() : query
     return {
-      query,
+      query: effectiveQuery,
       mode,
-      ...(location && location !== 'United Kingdom' ? { location } : {}),
+      ...(location && location !== 'UK-Wide' ? { location } : {}),
       filters: {
         ...(filters.category !== emptyFilters.category ? { category: filters.category } : {}),
         ...(min !== '' && Number.isFinite(Number(min)) ? { min_price: Number(min) } : {}),
@@ -101,9 +105,9 @@ export function SearchResultsPage() {
       },
       page: 1,
       per_page: 24,
-      sort: 'relevance',
+      sort,
     }
-  }, [query, mode, location, filters])
+  }, [query, mode, location, filters, sort])
 
   // The server rejects a request with no query, location or filters at all.
   useEffect(() => {
@@ -125,7 +129,7 @@ export function SearchResultsPage() {
     const promise = dispatch(
       searchVideoResults({
         q: query,
-        ...(location && location !== 'United Kingdom' ? { location } : {}),
+        ...(location && location !== 'UK-Wide' ? { location } : {}),
       }),
     )
     return () => promise.abort()
@@ -134,8 +138,14 @@ export function SearchResultsPage() {
   // Registered business content and AI-discovered web cards are kept apart so
   // the two stay visually distinguishable (brief §05).
   const businessResults = useMemo(
-    () => uniqueById(registered.map(videoToListing)),
-    [registered],
+    () =>
+      filterAndSortListings(uniqueById(registered.map(videoToListing)), {
+        query: filters.attribute,
+        priceRange: 'all',
+        shnouponOnly: false,
+        sort,
+      }),
+    [registered, filters.attribute, sort],
   )
   const externalResults = useMemo(
     // The brief caps external recommendations at three, and Classic Search
@@ -185,7 +195,7 @@ export function SearchResultsPage() {
       >
         {(
           [
-            { id: 'ai', label: 'AI Search', icon: FaWandMagicSparkles },
+            { id: 'ai', label: 'Ask Wyn', icon: FaWandMagicSparkles },
             { id: 'classic', label: 'Classic Search', icon: FaMagnifyingGlass },
           ] as const
         ).map((tab) => (
@@ -234,22 +244,36 @@ export function SearchResultsPage() {
           <Chip key={chip.key} label={chip.label} onClear={chip.clear(filters, setFilters)} />
         ))}
 
-        <button
-          type="button"
-          onClick={() => setFiltersOpen(true)}
-          className="hover:border-accent-400 ml-auto flex items-center gap-1.5 rounded-full border border-slate-300 px-4 py-1.5 text-[12px] font-bold text-slate-700 transition"
-        >
-          <FaSliders className="h-3 w-3" aria-hidden="true" />
-          Filters
-          {activeFilters.length > 0 && (
-            <span className="bg-accent-500 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold text-white">
-              {activeFilters.length}
-            </span>
-          )}
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as ListingSortOption)}
+            aria-label="Sort search results"
+            className="h-8 rounded-full border border-slate-300 bg-white px-3 text-[12px] font-medium text-slate-700 outline-none"
+          >
+            <option value="relevance">Sort: Relevance</option>
+            <option value="newest">Sort: Newest</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            className="hover:border-accent-400 flex items-center gap-1.5 rounded-full border border-slate-300 px-4 py-1.5 text-[12px] font-bold text-slate-700 transition"
+          >
+            <FaSliders className="h-3 w-3" aria-hidden="true" />
+            Filters
+            {activeFilters.length > 0 && (
+              <span className="bg-accent-500 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold text-white">
+                {activeFilters.length}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
-      {isSearching ? (
+      {isSearching && businessResults.length === 0 ? (
         <div aria-busy="true" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {Array.from({ length: 6 }, (_, index) => (
             <div key={index}>

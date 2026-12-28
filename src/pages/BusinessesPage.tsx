@@ -10,7 +10,8 @@ import {
   selectBrandsPage,
   selectBrandsStatus,
 } from '@/store/brandsSlice'
-import { useEffect } from 'react'
+import { Search } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FaLocationDot, FaShop } from 'react-icons/fa6'
 
@@ -27,6 +28,21 @@ export function BusinessesPage() {
   const hasMore = useAppSelector(selectBrandsHasMore)
   const page = useAppSelector(selectBrandsPage)
   const signedIn = useAppSelector(selectIsAuthenticated)
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<'featured' | 'az' | 'listings'>('featured')
+
+  const filteredBrands = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = q
+      ? brands.filter(
+          (b) =>
+            b.store_name.toLowerCase().includes(q) || (b.bio ?? '').toLowerCase().includes(q),
+        )
+      : [...brands]
+    if (sort === 'az') list.sort((a, b) => a.store_name.localeCompare(b.store_name))
+    if (sort === 'listings') list.sort((a, b) => (b.video_count ?? 0) - (a.video_count ?? 0))
+    return list
+  }, [brands, query, sort])
 
   // Keyed on `signedIn` because the thunk reads a different route either side
   // of sign-in: the public catalogue for a guest, `customer/brands` — the only
@@ -85,8 +101,36 @@ export function BusinessesPage() {
         </div>
       ) : (
         <>
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 sm:max-w-sm">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search businesses..."
+                aria-label="Search businesses"
+                className="focus:border-accent-500 h-10 w-full rounded-full border border-slate-300 bg-white pr-4 pl-9 text-[13px] outline-none"
+              />
+            </div>
+
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as 'featured' | 'az' | 'listings')}
+              aria-label="Sort businesses"
+              className="h-10 rounded-full border border-slate-300 bg-white px-4 text-[13px] font-medium text-slate-700 outline-none"
+            >
+              <option value="featured">Sort: Featured</option>
+              <option value="az">Name: A to Z</option>
+              <option value="listings">Most listings</option>
+            </select>
+          </div>
+
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {brands.map((brand) => (
+            {filteredBrands.map((brand) => (
               <Link
                 key={brand.brand_id}
                 to={`/business/${brand.brand_id}`}

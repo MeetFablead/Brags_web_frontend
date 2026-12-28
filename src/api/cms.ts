@@ -2,7 +2,9 @@ import { apiClient } from '@/api/client'
 
 export interface SiteNavLink {
   label: string
-  to: string
+  url?: string
+  to?: string
+  visible?: boolean
 }
 
 export interface FooterColumn {

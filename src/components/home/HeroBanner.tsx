@@ -17,7 +17,7 @@ export function HeroBanner() {
     if (trimmed) navigate(`/search?q=${encodeURIComponent(trimmed)}&mode=ai`)
   }
 
-  const { listening, startVoiceSearch } = useVoiceSearch((transcript) => {
+  const { listening, voiceError, startVoiceSearch } = useVoiceSearch((transcript) => {
     setWynQuery(transcript)
     submitWyn(transcript)
   })
@@ -86,9 +86,10 @@ export function HeroBanner() {
           <button
             type="button"
             onClick={startVoiceSearch}
-            aria-label="Voice search with Ask Wyn"
+            aria-label={listening ? 'Stop voice search' : 'Voice search with Ask Wyn'}
+            title={listening ? 'Listening...' : 'Voice search with Ask Wyn'}
             className={`mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
-              listening ? 'bg-red-50 text-red-600' : 'text-slate-400 hover:bg-slate-100'
+              listening ? 'animate-pulse bg-red-50 text-red-600' : 'text-slate-400 hover:bg-slate-100'
             }`}
           >
             <Mic className="h-4 w-4" aria-hidden="true" />
@@ -100,6 +101,11 @@ export function HeroBanner() {
             Ask Wyn
           </button>
         </form>
+        {voiceError && (
+          <p role="alert" className="mt-1.5 hidden text-[11px] font-medium text-red-200 sm:block">
+            {voiceError}
+          </p>
+        )}
 
         <Link
           to="/browse/products"

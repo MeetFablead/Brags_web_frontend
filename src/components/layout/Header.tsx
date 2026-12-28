@@ -14,7 +14,7 @@ export function Header() {
   const [panelOpen, setPanelOpen] = useState(false)
   // AI Search is the default mode (brief §05).
   const [mode, setMode] = useState<SearchMode>('ai')
-  const [location, setLocation] = useState('United Kingdom')
+  const [location, setLocation] = useState('UK-Wide')
   const [locationOpen, setLocationOpen] = useState(false)
 
   const searchRef = useRef<HTMLDivElement>(null)
@@ -30,14 +30,16 @@ export function Header() {
 
   const runSearch = () => {
     setPanelOpen(false)
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     const trimmed = query.trim()
     if (trimmed) navigate(`/search?q=${encodeURIComponent(trimmed)}&mode=${mode}`)
   }
 
-  const { listening, startVoiceSearch } = useVoiceSearch((transcript) => {
+  const { listening, voiceError, clearVoiceError, startVoiceSearch } = useVoiceSearch((transcript) => {
     setQuery(transcript)
+    setMode('ai')
     setPanelOpen(false)
-    navigate(`/search?q=${encodeURIComponent(transcript)}&mode=${mode}`)
+    navigate(`/search?q=${encodeURIComponent(transcript)}&mode=ai`)
   })
 
   return (
@@ -47,7 +49,7 @@ export function Header() {
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 md:flex-nowrap lg:gap-x-8">
         {/* Logo + tagline */}
         <Link to="/" className="order-1 flex shrink-0 flex-col">
-          <img src={bragsLogo} alt="Brags" className="h-5 w-auto sm:h-6" />
+          <img src={siteConfig?.logo_url || bragsLogo} alt="Brags" className="h-5 w-auto sm:h-6" />
           <span className="text-accent-600 mt-1 hidden text-[11px] font-semibold sm:block">
             {siteConfig?.tagline ?? 'Find anything. Anywhere.'}
           </span>
@@ -86,10 +88,11 @@ export function Header() {
             <button
               type="button"
               onClick={startVoiceSearch}
-              aria-label="Voice search"
+              aria-label={listening ? 'Stop voice search' : 'Voice search with Ask Wyn'}
+              title={listening ? 'Listening... tap to stop' : 'Voice search with Ask Wyn'}
               className={`mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
                 listening
-                  ? 'bg-red-50 text-red-600'
+                  ? 'animate-pulse bg-red-50 text-red-600'
                   : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
               }`}
             >
@@ -103,6 +106,16 @@ export function Header() {
               <Search className="h-4 w-4" aria-hidden="true" />
             </button>
           </form>
+
+          {voiceError && (
+            <div
+              role="alert"
+              onClick={clearVoiceError}
+              className="absolute top-[calc(100%+6px)] left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 cursor-pointer rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-[11px] font-medium text-red-700 shadow-md"
+            >
+              {voiceError}
+            </div>
+          )}
 
           {panelOpen && (
             <SearchPanel
@@ -127,7 +140,7 @@ export function Header() {
             className="hover:text-accent-600 hidden items-center gap-1 text-[13px] font-semibold text-slate-800 transition lg:flex"
           >
             <MapPin className="h-4 w-4" aria-hidden="true" />
-            {location === 'United Kingdom' ? 'Near Me' : location}
+            {location}
             <ChevronDown className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
           </button>
 

@@ -1,5 +1,15 @@
+import type { FooterColumn } from '@/api/cms'
 import bragsLogoWhite from '@/assets/brags-logo-white.png'
-import { FaFacebookF, FaInstagram, FaLinkedinIn, FaXTwitter } from 'react-icons/fa6'
+import { useAppSelector } from '@/store'
+import { selectSiteConfig } from '@/store/cmsSlice'
+import {
+  FaFacebookF,
+  FaInstagram,
+  FaLinkedinIn,
+  FaTiktok,
+  FaXTwitter,
+  FaYoutube,
+} from 'react-icons/fa6'
 import { Link } from 'react-router-dom'
 
 const CURRENT_YEAR = new Date().getFullYear()
@@ -51,13 +61,28 @@ const FOOTER_COLUMNS = [
 ]
 
 const SOCIALS = [
-  { icon: FaFacebookF, label: 'Facebook' },
-  { icon: FaXTwitter, label: 'X' },
-  { icon: FaInstagram, label: 'Instagram' },
-  { icon: FaLinkedinIn, label: 'LinkedIn' },
+  { key: 'facebook', icon: FaFacebookF, label: 'Facebook' },
+  { key: 'twitter', icon: FaXTwitter, label: 'X' },
+  { key: 'instagram', icon: FaInstagram, label: 'Instagram' },
+  { key: 'tiktok', icon: FaTiktok, label: 'TikTok' },
+  { key: 'youtube', icon: FaYoutube, label: 'YouTube' },
+  { key: 'linkedin', icon: FaLinkedinIn, label: 'LinkedIn' },
 ]
 
 export function Footer() {
+  const siteConfig = useAppSelector(selectSiteConfig)
+
+  const columns: FooterColumn[] = siteConfig?.footer_columns?.length
+    ? siteConfig.footer_columns
+    : FOOTER_COLUMNS
+
+  const socials = siteConfig?.social_links
+    ? SOCIALS.filter(({ key }) => Boolean(siteConfig.social_links?.[key])).map((item) => ({
+        ...item,
+        href: siteConfig.social_links?.[item.key] ?? '#',
+      }))
+    : SOCIALS.slice(0, 4).map((item) => ({ ...item, href: '#' }))
+
   return (
     <footer className="bg-navy-800 mt-10 text-white">
       <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 sm:py-10">
@@ -67,15 +92,17 @@ export function Footer() {
               <img src={bragsLogoWhite} alt="Brags" className="h-6 w-auto" />
             </Link>
             <p className="mt-3 max-w-sm text-[12px] leading-relaxed text-white/70">
-              Find anything. Anywhere. Discover products, services, experiences and businesses
-              locally, nationally and worldwide.
+              {siteConfig?.tagline ??
+                'Find anything. Anywhere. Discover products, services, experiences and businesses locally, nationally and worldwide.'}
             </p>
 
             <ul className="mt-4 flex flex-wrap justify-center gap-2 lg:justify-start">
-              {SOCIALS.map(({ icon: Icon, label }) => (
+              {socials.map(({ icon: Icon, label, href }) => (
                 <li key={label}>
                   <a
-                    href="#"
+                    href={href}
+                    target={href !== '#' ? '_blank' : undefined}
+                    rel={href !== '#' ? 'noopener noreferrer' : undefined}
                     aria-label={label}
                     className="hover:bg-accent-500 grid h-8 w-8 place-items-center rounded-full bg-white/10 transition"
                   >
@@ -86,20 +113,23 @@ export function Footer() {
             </ul>
           </div>
 
-          {FOOTER_COLUMNS.map((column) => (
+          {columns.map((column) => (
             <div key={column.heading} className="min-w-0">
               <h3 className="text-[11px] font-bold tracking-wider uppercase">{column.heading}</h3>
               <ul className="mt-3 space-y-2">
-                {column.links.map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      to={link.to}
-                      className="text-[12px] text-white/70 transition hover:text-white"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
+                {column.links.map((link) => {
+                  const target = link.url ?? link.to ?? '/'
+                  return (
+                    <li key={link.label}>
+                      <Link
+                        to={target}
+                        className="text-[12px] text-white/70 transition hover:text-white"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           ))}
@@ -107,10 +137,12 @@ export function Footer() {
 
         <div className="mt-8 flex flex-col items-center gap-2 border-t border-white/15 pt-5 text-center md:flex-row md:justify-between md:gap-4 md:text-left">
           <p className="text-[11px] text-white/60">
-            &copy; {CURRENT_YEAR} Brags &amp; Partners Ltd. All rights reserved.
+            {siteConfig?.copyright_text ??
+              `© ${CURRENT_YEAR} Brags & Partners Ltd. All rights reserved.`}
           </p>
           <p className="text-[11px] text-white/60">
-            Purchases, bookings and enquiries are completed on the business&rsquo;s own website.
+            {siteConfig?.disclaimer ??
+              'Purchases, bookings and enquiries are completed on the business’s own website.'}
           </p>
         </div>
       </div>
