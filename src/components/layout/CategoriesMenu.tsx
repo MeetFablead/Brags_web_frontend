@@ -1,3 +1,5 @@
+import { categoryIcon } from '@/lib/categoryIcons'
+import { cn } from '@/lib/cn'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
   fetchCategories,
@@ -81,51 +83,55 @@ export function CategoriesMenu({
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
-            {categories.map((category) => (
-              <div key={category.id}>
-                <Link
-                  to={`/category/${category.slug}`}
-                  onClick={onNavigate}
-                  className="hover:text-accent-600 flex items-center gap-2 text-[13px] font-bold text-slate-900"
-                >
-                  {category.icon && (
-                    <img
-                      src={category.icon}
-                      alt=""
-                      loading="lazy"
-                      className="h-4 w-4 shrink-0 rounded-sm object-cover"
-                    />
-                  )}
-                  {category.name}
-                </Link>
+            {categories.map((category) => {
+              const { Icon, chipClass } = categoryIcon(category.slug)
 
-                {category.children.length > 0 && (
-                  <ul className="mt-2 space-y-1.5 border-l border-slate-200 pl-3">
-                    {category.children.slice(0, MAX_SUBCATEGORIES).map((child) => (
-                      <li key={child.id}>
+              return (
+                <div key={category.id}>
+                  <Link
+                    to={`/category/${category.slug}`}
+                    onClick={onNavigate}
+                    className="hover:text-accent-600 flex items-center gap-2 text-[13px] font-bold text-slate-900"
+                  >
+                    <span
+                      className={cn(
+                        'grid h-6 w-6 shrink-0 place-items-center rounded-md',
+                        chipClass,
+                      )}
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    {category.name}
+                  </Link>
+
+                  {category.children.length > 0 && (
+                    <ul className="mt-2 space-y-1.5 border-l border-slate-200 pl-3">
+                      {category.children.slice(0, MAX_SUBCATEGORIES).map((child) => (
+                        <li key={child.id}>
+                          <Link
+                            to={`/category/${category.slug}?sub=${encodeURIComponent(child.slug)}`}
+                            onClick={onNavigate}
+                            className="hover:text-accent-600 block text-[12px] text-slate-600 transition"
+                          >
+                            {child.name}
+                          </Link>
+                        </li>
+                      ))}
+
+                      <li>
                         <Link
-                          to={`/category/${category.slug}?sub=${encodeURIComponent(child.slug)}`}
+                          to={`/category/${category.slug}`}
                           onClick={onNavigate}
-                          className="hover:text-accent-600 block text-[12px] text-slate-600 transition"
+                          className="text-accent-500 hover:text-accent-600 block pt-0.5 text-[12px] font-semibold transition"
                         >
-                          {child.name}
+                          Explore All
                         </Link>
                       </li>
-                    ))}
-
-                    <li>
-                      <Link
-                        to={`/category/${category.slug}`}
-                        onClick={onNavigate}
-                        className="text-accent-500 hover:text-accent-600 block pt-0.5 text-[12px] font-semibold transition"
-                      >
-                        Explore All
-                      </Link>
-                    </li>
-                  </ul>
-                )}
-              </div>
-            ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            })}
           </div>
         )}
 

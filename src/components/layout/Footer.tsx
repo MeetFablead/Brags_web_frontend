@@ -2,6 +2,7 @@ import type { FooterColumn } from '@/api/cms'
 import bragsLogoWhite from '@/assets/brags-logo-white.png'
 import { useAppSelector } from '@/store'
 import { selectSiteConfig } from '@/store/cmsSlice'
+import { isBroadLocation, selectSelectedLocation } from '@/store/locationSlice'
 import {
   FaFacebookF,
   FaInstagram,
@@ -71,6 +72,8 @@ const SOCIALS = [
 
 export function Footer() {
   const siteConfig = useAppSelector(selectSiteConfig)
+  const selectedLocation = useAppSelector(selectSelectedLocation)
+  const broadLocation = isBroadLocation(selectedLocation)
 
   const columns: FooterColumn[] = siteConfig?.footer_columns?.length
     ? siteConfig.footer_columns
@@ -119,13 +122,21 @@ export function Footer() {
               <ul className="mt-3 space-y-2">
                 {column.links.map((link) => {
                   const target = link.url ?? link.to ?? '/'
+                  const label =
+                    broadLocation &&
+                    target === '/businesses' &&
+                    /^local businesses$/i.test(link.label.trim())
+                      ? link.label.startsWith('Local B')
+                        ? 'Explore Businesses'
+                        : 'Explore businesses'
+                      : link.label
                   return (
                     <li key={link.label}>
                       <Link
                         to={target}
                         className="text-[12px] text-white/70 transition hover:text-white"
                       >
-                        {link.label}
+                        {label}
                       </Link>
                     </li>
                   )

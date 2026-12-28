@@ -6,6 +6,7 @@ import { navLinks as defaultNavLinks } from '@/data/homeContent'
 import { useOnClickOutside } from '@/hooks/useOnClickOutside'
 import { useAppSelector } from '@/store'
 import { selectSiteConfig } from '@/store/cmsSlice'
+import { isBroadLocation, selectSelectedLocation } from '@/store/locationSlice'
 import { ArrowRight, ChevronDown, Menu } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { NavLink } from 'react-router-dom'
@@ -16,15 +17,21 @@ export function MainNav() {
   const navRef = useRef<HTMLElement>(null)
   const closeTimerRef = useRef<number | null>(null)
   const siteConfig = useAppSelector(selectSiteConfig)
+  const selectedLocation = useAppSelector(selectSelectedLocation)
+  const broadLocation = isBroadLocation(selectedLocation)
   const rawLinks: SiteNavLink[] = siteConfig?.navigation_links?.length
     ? siteConfig.navigation_links
     : defaultNavLinks
   const links = rawLinks
     .filter((item) => item.visible !== false)
-    .map((item) => ({
-      label: item.label,
-      to: item.url ?? item.to ?? '/',
-    }))
+    .map((item) => {
+      const to = item.url ?? item.to ?? '/'
+      const label =
+        broadLocation && to === '/businesses' && /^local businesses$/i.test(item.label.trim())
+          ? 'Explore Businesses'
+          : item.label
+      return { label, to }
+    })
 
   const cancelClose = useCallback(() => {
     if (closeTimerRef.current !== null) {

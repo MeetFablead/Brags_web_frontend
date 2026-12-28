@@ -244,17 +244,28 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
             </p>
           )}
 
-          {/* Primary actions: Add to Basket + Add to Wishlist */}
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* Primary actions: Add to Wishlist (LEFT) + Add to Basket (RIGHT) */}
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={guarded('save items to your Wishlist', () => toggle(asListing(listing)))}
+              disabled={saving}
+              aria-busy={saving}
+              className="border-navy-800 text-navy-800 hover:bg-tile flex h-11 items-center justify-center gap-1.5 rounded-full border bg-white px-3 text-[12px] font-bold transition disabled:cursor-default disabled:opacity-70 min-[400px]:text-[13px] sm:gap-2 sm:px-6 sm:text-[14px]"
+            >
+              <Heart className={cn('h-4 w-4 shrink-0', saved && 'fill-navy-800 text-navy-800')} />
+              <span>{saving ? 'Saving...' : saved ? 'Saved to Wishlist' : 'Add to Wishlist'}</span>
+            </button>
+
             {/* A listing is held in the Basket once; once it is there this
                 leads to the Basket rather than adding it again. */}
             {inBasket ? (
               <Link
                 to="/basket"
-                className="bg-tile text-navy-800 hover:bg-tile/70 flex h-11 items-center justify-center gap-2 rounded-full px-6 text-[14px] font-bold transition"
+                className="bg-tile text-navy-800 hover:bg-tile/70 flex h-11 items-center justify-center gap-1.5 rounded-full px-3 text-[12px] font-bold transition min-[400px]:text-[13px] sm:gap-2 sm:px-6 sm:text-[14px]"
               >
-                <Check className="h-4 w-4" aria-hidden="true" />
-                Already in Basket
+                <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Already in Basket</span>
               </Link>
             ) : (
               <button
@@ -264,22 +275,11 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
                 onClick={guarded('add items to your Basket', () => {
                   void add(asListing(listing))
                 })}
-                className="bg-basket hover:bg-basket-hover h-11 rounded-full px-6 text-[14px] font-bold text-slate-900 transition disabled:cursor-default disabled:opacity-70"
+                className="bg-basket hover:bg-basket-hover h-11 rounded-full px-3 text-[12px] font-bold text-slate-900 transition disabled:cursor-default disabled:opacity-70 min-[400px]:text-[13px] sm:px-6 sm:text-[14px]"
               >
                 {adding ? 'Adding...' : 'Add to Basket'}
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={guarded('save items to your Wishlist', () => toggle(asListing(listing)))}
-              disabled={saving}
-              aria-busy={saving}
-              className="border-navy-800 text-navy-800 hover:bg-tile flex h-11 items-center justify-center gap-2 rounded-full border bg-white px-6 text-[14px] font-bold transition disabled:cursor-default disabled:opacity-70"
-            >
-              <Heart className={cn('h-4 w-4', saved && 'fill-navy-800 text-navy-800')} />
-              {saving ? 'Saving...' : saved ? 'Saved to Wishlist' : 'Add to Wishlist'}
-            </button>
           </div>
 
           {/* Guarded: `destination_link` is "" on plenty of records, and an

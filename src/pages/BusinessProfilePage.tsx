@@ -9,7 +9,7 @@ import { ShnouponCard } from '@/components/catalogue/ShnouponCard'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import type { VideoItem } from '@/api/catalogue'
-import { sellerDisplayName } from '@/api/brands'
+import { isGenericBrandName, sellerDisplayName } from '@/api/brands'
 import { cn } from '@/lib/cn'
 import { feedToShnouponEntries } from '@/lib/shnouponEntries'
 import { PLACEHOLDER_IMAGE, videoToListing } from '@/lib/videoListing'
@@ -36,6 +36,7 @@ import {
   selectBusinessVideos,
   selectBusinessVideosStatus,
 } from '@/store/catalogueSlice'
+import { isBroadLocation, selectSelectedLocation } from '@/store/locationSlice'
 import { loadCoupons, selectCoupons } from '@/store/couponsSlice'
 import { toggleSavedBusiness } from '@/store/savedBusinessesSlice'
 import type { BusinessSummary } from '@/types/catalogue'
@@ -204,7 +205,12 @@ export function BusinessProfilePage() {
   // store name stands in until it answers, and a brand we have not loaded yet
   // is not an error while the feed is still arriving.
   const name = sellerDisplayName(seller) ?? brand?.store_name ?? ''
-  const known = Boolean(brand || seller || sellerListings.length > 0)
+  const isStandaloneGeneric = isGenericBrandName(name)
+  const known = Boolean(!isStandaloneGeneric && (brand || seller || sellerListings.length > 0))
+  const selectedLocation = useAppSelector(selectSelectedLocation)
+  const businessesLabel = isBroadLocation(selectedLocation)
+    ? 'Explore businesses'
+    : 'Local businesses'
 
   if (!known && feedLoading) {
     return (
@@ -249,7 +255,7 @@ export function BusinessProfilePage() {
       id: item.brand_id ?? item.id,
       label: (item.store_name ?? item.name ?? '').trim(),
     }))
-    .filter((item) => item.label)
+    .filter((item) => item.label && !isGenericBrandName(item.label))
     .filter(
       (item, index, list) =>
         list.findIndex((other) => other.label.toLowerCase() === item.label.toLowerCase()) === index,
@@ -310,7 +316,7 @@ export function BusinessProfilePage() {
     <div className="mx-auto max-w-[1280px] px-4 py-6">
       <PageHeader
         title={name}
-        crumbs={[{ label: 'Local businesses', to: '/businesses' }, { label: name }]}
+        crumbs={[{ label: businessesLabel, to: '/businesses' }, { label: name }]}
       />
 
       {/* Profile card */}

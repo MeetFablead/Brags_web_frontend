@@ -2,6 +2,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { PLACEHOLDER_IMAGE } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
+import { isBroadLocation, selectSelectedLocation } from '@/store/locationSlice'
 import {
   loadBrands,
   selectBrands,
@@ -28,6 +29,10 @@ export function BusinessesPage() {
   const hasMore = useAppSelector(selectBrandsHasMore)
   const page = useAppSelector(selectBrandsPage)
   const signedIn = useAppSelector(selectIsAuthenticated)
+  const selectedLocation = useAppSelector(selectSelectedLocation)
+  const pageTitle = isBroadLocation(selectedLocation)
+    ? 'Explore businesses'
+    : 'Local businesses'
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'featured' | 'az' | 'listings'>('featured')
 
@@ -58,13 +63,13 @@ export function BusinessesPage() {
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6">
       <PageHeader
-        title="Local businesses"
+        title={pageTitle}
         subtitle={
           initialLoading
             ? 'Loading businesses...'
             : `${brands.length} ${brands.length === 1 ? 'business' : 'businesses'} publishing on Brags`
         }
-        crumbs={[{ label: 'Local businesses' }]}
+        crumbs={[{ label: pageTitle }]}
       />
 
       {error && (
@@ -154,7 +159,7 @@ export function BusinessesPage() {
 
                 <p className="flex items-center gap-1 text-[10px] text-slate-400">
                   <FaLocationDot className="h-2.5 w-2.5" aria-hidden="true" />
-                  UK-Wide
+                  {selectedLocation}
                 </p>
 
                 <span className="mt-auto flex flex-wrap justify-center gap-1">

@@ -1,4 +1,5 @@
 import type { ListingSortOption } from '@/components/catalogue/CollectionToolbar'
+import { isGenericBrandName } from '@/api/brands'
 import { ListingCard } from '@/components/catalogue/ListingCard'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { FilterSheet } from '@/components/modals/FilterSheet'
@@ -78,7 +79,11 @@ export function SearchResultsPage() {
   const webCards = useAppSelector(selectAiWebCards)
   const suggestions = useAppSelector(selectAiSuggestions)
   const serverTotal = useAppSelector(selectAiTotal)
-  const brands = useAppSelector(selectVideoSearchBrands)
+  const rawBrands = useAppSelector(selectVideoSearchBrands)
+  const brands = useMemo(
+    () => rawBrands.filter((b) => !isGenericBrandName(b.store_name)),
+    [rawBrands],
+  )
   const searchStatus = useAppSelector(selectAiStatus)
   const searchError = useAppSelector(selectAiError)
 

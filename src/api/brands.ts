@@ -102,6 +102,15 @@ export function isTruncatedBrandsPage(res: BrandsResponse | undefined): boolean 
 }
 
 /**
+ * "Generic" is the default classification for businesses without an approved
+ * brand. Listings may still publish under it, but it must never appear as a
+ * standalone business or brand profile.
+ */
+export function isGenericBrandName(name?: string | null): boolean {
+  return (name ?? '').trim().toLowerCase() === 'generic'
+}
+
+/**
  * Reads the brand list out of whichever key the API used.
  *
  * The shape is not settled — `data.items` is what staging returns, but
@@ -110,10 +119,14 @@ export function isTruncatedBrandsPage(res: BrandsResponse | undefined): boolean 
  */
 export function brandsFrom(res: BrandsResponse | undefined): Brand[] {
   const data = res?.data
-  if (Array.isArray(data)) return data as Brand[]
-  if (Array.isArray(data?.items)) return data.items
-  if (Array.isArray(data?.brands)) return data.brands as Brand[]
-  return []
+  const rows = Array.isArray(data)
+    ? (data as Brand[])
+    : Array.isArray(data?.items)
+      ? data.items
+      : Array.isArray(data?.brands)
+        ? (data.brands as Brand[])
+        : []
+  return rows.filter((brand) => !isGenericBrandName(brand.store_name))
 }
 
 /** `current_page < pages`, defaulting to "no more" when either is missing. */
@@ -293,7 +306,7 @@ export function sellerOptionsFrom(res: SellersListResponse | undefined): SellerO
     const raw = row as Record<string, unknown>
     const id = readString(raw, ['brand_id', 'seller_id', 'id'])
     const name = readString(raw, ['store_name', 'brand_name', 'seller_name', 'name'])
-    if (!id || !name) continue
+    if (!id || !name || isGenericBrandName(name)) continue
 
     const nameKey = name.toLowerCase()
     if (seenIds.has(id) || seenNames.has(nameKey)) continue

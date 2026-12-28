@@ -3,6 +3,7 @@ import { SectionHeading } from '@/components/home/SectionHeading'
 import { PLACEHOLDER_IMAGE } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
+import { isBroadLocation, selectSelectedLocation } from '@/store/locationSlice'
 import {
   loadBrands,
   selectBrands,
@@ -29,6 +30,10 @@ export function LocalBusinesses() {
   const status = useAppSelector(selectBrandsStatus)
   const error = useAppSelector(selectBrandsError)
   const signedIn = useAppSelector(selectIsAuthenticated)
+  const selectedLocation = useAppSelector(selectSelectedLocation)
+  const sectionTitle = isBroadLocation(selectedLocation)
+    ? 'Explore businesses'
+    : 'Local businesses'
 
   // See BusinessesPage: the route depends on whether there is a token.
   useEffect(() => {
@@ -47,7 +52,7 @@ export function LocalBusinesses() {
     <section aria-labelledby="local-businesses">
       <SectionHeading
         id="local-businesses"
-        title="Local businesses"
+        title={sectionTitle}
         actionLabel="View all"
         actionTo="/businesses"
       />
@@ -78,7 +83,7 @@ export function LocalBusinesses() {
           ))}
         </div>
       ) : (
-        <MobileCarousel label="Local businesses">
+        <MobileCarousel label={sectionTitle}>
           {visible.map((brand) => (
             <Link
               key={brand.brand_id}
@@ -107,7 +112,7 @@ export function LocalBusinesses() {
 
               <p className="flex items-center gap-1 text-[10.5px] text-slate-400">
                 <FaLocationDot className="h-2.5 w-2.5" aria-hidden="true" />
-                UK-Wide
+                {selectedLocation}
               </p>
 
               <span className="bg-tile text-navy-800 mt-auto rounded-full px-2.5 py-[3px] text-[10px] font-semibold">

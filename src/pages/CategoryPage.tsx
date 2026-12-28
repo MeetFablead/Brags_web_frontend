@@ -6,6 +6,7 @@ import {
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
 import { SectionHeading } from '@/components/home/SectionHeading'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { categoryIcon } from '@/lib/categoryIcons'
 import { cn } from '@/lib/cn'
 import { filterAndSortListings } from '@/lib/filterListings'
 import { hasSeller, videoToListing } from '@/lib/videoListing'
@@ -149,6 +150,7 @@ export function CategoryPage() {
   const activeChild = current.children.find((child) => child.slug === activeSub)
   const activeLabel = activeChild?.name ?? activeSub
   const listingsLoading = videosStatus === 'loading'
+  const { Icon: CategoryIcon, chipClass: categoryChipClass } = categoryIcon(current.slug)
 
   // The parent view groups by subcategory; a subcategory with nothing
   // published is dropped rather than shown as an empty row.
@@ -203,14 +205,13 @@ export function CategoryPage() {
       )}
 
       <div className="mb-5 flex items-center gap-3">
-        <span className="bg-tile grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg">
-          {current.icon ? (
-            <img src={current.icon} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <span className="text-navy-800 text-[15px] font-extrabold">
-              {current.name.charAt(0)}
-            </span>
+        <span
+          className={cn(
+            'grid h-10 w-10 shrink-0 place-items-center rounded-xl',
+            categoryChipClass,
           )}
+        >
+          <CategoryIcon className="h-5 w-5" aria-hidden="true" />
         </span>
 
         <ul className="no-scrollbar flex min-w-0 gap-2 overflow-x-auto">

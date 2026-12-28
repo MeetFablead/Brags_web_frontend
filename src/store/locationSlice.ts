@@ -10,6 +10,8 @@ import type { RootState } from '@/store'
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 
 interface LocationState {
+  /** Active location scope chosen in the header/picker ("UK-Wide" default). */
+  selectedLocation: string
   resolved: ResolvedLocation | null
   status: 'idle' | 'loading' | 'succeeded' | 'failed'
   error: string | null
@@ -25,6 +27,7 @@ interface LocationState {
 }
 
 const initialState: LocationState = {
+  selectedLocation: 'UK-Wide',
   resolved: null,
   status: 'idle',
   error: null,
@@ -98,6 +101,9 @@ const locationSlice = createSlice({
   name: 'location',
   initialState,
   reducers: {
+    setSelectedLocation(state, action: { payload: string }) {
+      state.selectedLocation = action.payload.trim() || 'UK-Wide'
+    },
     clearLocationError(state) {
       state.error = null
       if (state.status === 'failed') state.status = 'idle'
@@ -160,8 +166,21 @@ const locationSlice = createSlice({
   },
 })
 
-export const { clearLocationError, clearResolvedLocation, setLocating, geolocationFailed } =
-  locationSlice.actions
+export const {
+  setSelectedLocation,
+  clearLocationError,
+  clearResolvedLocation,
+  setLocating,
+  geolocationFailed,
+} = locationSlice.actions
+
+export const selectSelectedLocation = (state: RootState) => state.location.selectedLocation
+
+/** Broad scopes ("UK-Wide", "Worldwide") label the section "Explore Businesses". */
+export function isBroadLocation(location: string): boolean {
+  const normalized = location.trim().toLowerCase()
+  return normalized === 'uk-wide' || normalized === 'worldwide'
+}
 
 export const selectResolvedLocation = (state: RootState) => state.location.resolved
 export const selectLocationStatus = (state: RootState) => state.location.status

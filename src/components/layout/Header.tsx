@@ -4,8 +4,9 @@ import { SearchPanel, type SearchMode } from '@/components/search/SearchPanel'
 import { useOnClickOutside } from '@/hooks/useOnClickOutside'
 import { useVoiceSearch } from '@/hooks/useVoiceSearch'
 import { Bell, ChevronDown, Heart, MapPin, Mic, Search, ShoppingBasket, User } from 'lucide-react'
-import { useAppSelector } from '@/store'
+import { useAppDispatch, useAppSelector } from '@/store'
 import { selectSiteConfig } from '@/store/cmsSlice'
+import { selectSelectedLocation, setSelectedLocation } from '@/store/locationSlice'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -14,7 +15,6 @@ export function Header() {
   const [panelOpen, setPanelOpen] = useState(false)
   // AI Search is the default mode (brief §05).
   const [mode, setMode] = useState<SearchMode>('ai')
-  const [location, setLocation] = useState('UK-Wide')
   const [locationOpen, setLocationOpen] = useState(false)
 
   const searchRef = useRef<HTMLDivElement>(null)
@@ -22,6 +22,9 @@ export function Header() {
   useOnClickOutside(searchRef, panelOpen, closePanel)
 
   const navigate = useNavigate()
+  const dispatch = useAppDispatch()
+  const location = useAppSelector(selectSelectedLocation)
+  const setLocation = (next: string) => dispatch(setSelectedLocation(next))
   const siteConfig = useAppSelector(selectSiteConfig)
   const wishlistCount = useAppSelector((state) => state.wishlist.items.length)
   const basketCount = useAppSelector((state) => state.basket.items.length)

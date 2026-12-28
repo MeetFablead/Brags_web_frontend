@@ -1,3 +1,4 @@
+import { isGenericBrandName } from '@/api/brands'
 import type { VideoItem } from '@/api/catalogue'
 import type {
   BusinessSummary,
@@ -166,7 +167,7 @@ export function feedToBusinesses(items: VideoItem[]): BusinessSummary[] {
 
     const id = String(item.seller_id)
     const name = item.brand_name || item.brand
-    if (!name) continue
+    if (!name || isGenericBrandName(name)) continue
 
     const existing = businesses.get(id)
     if (existing) {
@@ -232,7 +233,10 @@ function sourceDomainOf(item: VideoItem): string | undefined {
  * card has neither, so it links nowhere.
  */
 function profileId(item: VideoItem): string | undefined {
-  if (typeof item.brand_id === 'number' && item.brand_id > 0) return String(item.brand_id)
+  const label = item.brand_name || item.brand
+  if (typeof item.brand_id === 'number' && item.brand_id > 0 && !isGenericBrandName(label)) {
+    return String(item.brand_id)
+  }
   if (hasSeller(item)) return String(item.seller_id)
   return undefined
 }
