@@ -11,6 +11,7 @@ export interface RegisterCustomerPayload {
 }
 
 export interface RegisterCustomerResponse {
+  status?: 'success' | 'error'
   success?: boolean
   message?: string
   token?: string
@@ -22,6 +23,13 @@ export interface RegisterCustomerResponse {
     email: string
   }
   data?: {
+    user_id?: number
+    username?: string
+    email?: string
+    first_name?: string
+    last_name?: string
+    display_name?: string
+    avatar_url?: string | null
     token?: string
     access_token?: string
     user?: {
@@ -146,6 +154,21 @@ export type GoogleAuthPayload =
 
 export async function loginWithGoogleApi(payload: GoogleAuthPayload) {
   const { data } = await apiClient.post<RegisterCustomerResponse>('customer/auth/google', payload)
+  return data
+}
+
+export interface AppleAuthPayload {
+  id_token?: string
+  authorization_code?: string
+  redirect_uri?: string
+  full_name?: string
+  first_name?: string
+  last_name?: string
+  platform?: 'brags' | 'shnoup'
+}
+
+export async function loginWithAppleApi(payload: AppleAuthPayload) {
+  const { data } = await apiClient.post<RegisterCustomerResponse>('customer/auth/apple', payload)
   return data
 }
 

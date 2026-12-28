@@ -20,6 +20,8 @@ export interface SiteConfig {
   footer_columns?: FooterColumn[]
   copyright_text?: string
   disclaimer?: string
+  listing_disclaimer?: string
+  basket_disclaimer?: string
 }
 
 export interface HeroContent {
@@ -69,6 +71,10 @@ export interface NewsletterContent {
   subtitle?: string
   placeholder?: string
   cta_label?: string
+  consent_text?: string
+  unsubscribe_note?: string
+  image_url?: string
+  image_alt?: string
 }
 
 export interface SectionHeadingConfig {
@@ -137,7 +143,7 @@ export async function getHomepageContent() {
 export async function subscribeNewsletterApi(email: string) {
   const { data } = await apiClient.post<ApiEnvelope<{ already_subscribed?: boolean }>>(
     'newsletter/subscribe',
-    { email, platform: 'brags' },
+    { email, platform: 'brags', marketing_consent: true },
   )
   return data
 }

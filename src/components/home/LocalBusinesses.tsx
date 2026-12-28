@@ -1,3 +1,4 @@
+import type { Brand } from '@/api/brands'
 import { MobileCarousel } from '@/components/home/MobileCarousel'
 import { SectionHeading } from '@/components/home/SectionHeading'
 import { PLACEHOLDER_IMAGE } from '@/lib/videoListing'
@@ -84,7 +85,7 @@ export function LocalBusinesses() {
         </div>
       ) : (
         <MobileCarousel label={sectionTitle}>
-          {visible.map((brand) => (
+          {visible.map((brand: Brand) => (
             <Link
               key={brand.brand_id}
               to={`/business/${brand.brand_id}`}

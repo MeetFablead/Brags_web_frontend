@@ -1,7 +1,12 @@
 import bragsLogo from '@/assets/brags-logo.png'
 import { PageHeader, type Crumb } from '@/components/layout/PageHeader'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { loginWithGoogle, selectAuthError, selectAuthStatus } from '@/store/authSlice'
+import {
+  loginWithApple,
+  loginWithGoogle,
+  selectAuthError,
+  selectAuthStatus,
+} from '@/store/authSlice'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -135,6 +140,75 @@ export function SocialSignIn() {
     googleAccounts.prompt()
   }
 
+  const handleAppleSignIn = async () => {
+    setLocalError('')
+    const appleAuth = (
+      window as unknown as {
+        AppleID?: {
+          auth?: {
+            init: (cfg: {
+              clientId: string
+              scope: string
+              redirectURI: string
+              state: string
+              usePopup: boolean
+            }) => void
+            signIn: () => Promise<{
+              authorization?: { id_token?: string; code?: string }
+              user?: { name?: { firstName?: string; lastName?: string } }
+            }>
+          }
+        }
+      }
+    ).AppleID?.auth
+
+    if (!appleAuth) {
+      setLocalError('Apple Sign-In SDK is not loaded yet. Please try again.')
+      return
+    }
+
+    try {
+      appleAuth.init({
+        clientId: 'uk.co.brags.web',
+        scope: 'name email',
+        redirectURI: 'https://staging.shnoup.com/service/auth/apple',
+        state: 'origin:web',
+        usePopup: true,
+      })
+
+      const response = await appleAuth.signIn()
+      const idToken = response?.authorization?.id_token
+      const authCode = response?.authorization?.code
+
+      if (!idToken && !authCode) {
+        setLocalError('Apple Sign-In did not return a valid token.')
+        return
+      }
+
+      const firstName = response?.user?.name?.firstName?.trim() || ''
+      const lastName = response?.user?.name?.lastName?.trim() || ''
+      const fullName = [firstName, lastName].filter(Boolean).join(' ')
+
+      const result = await dispatch(
+        loginWithApple({
+          ...(idToken ? { id_token: idToken } : {}),
+          ...(authCode ? { authorization_code: authCode } : {}),
+          ...(fullName ? { full_name: fullName } : {}),
+          ...(firstName ? { first_name: firstName } : {}),
+          ...(lastName ? { last_name: lastName } : {}),
+          platform: 'brags',
+        }),
+      )
+      if (loginWithApple.fulfilled.match(result)) {
+        navigate('/account', { replace: true })
+      }
+    } catch (err) {
+      const appleErr = (err as { error?: string } | undefined)?.error
+      if (appleErr === 'popup_closed_by_user') return
+      setLocalError('Apple Sign-In failed. Please try again.')
+    }
+  }
+
   const displayError = localError || authError
 
   return (
@@ -173,10 +247,14 @@ export function SocialSignIn() {
         )}
       </SocialButton>
 
-      <SocialButton provider="Apple">
-        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-slate-900" aria-hidden="true">
-          <path d="M16.37 12.78c.02 2.6 2.28 3.47 2.3 3.48-.02.06-.36 1.24-1.19 2.45-.72 1.05-1.47 2.1-2.65 2.12-1.16.02-1.53-.69-2.86-.69-1.33 0-1.74.67-2.84.71-1.14.04-2-1.13-2.73-2.18-1.49-2.15-2.62-6.07-1.1-8.72a4.24 4.24 0 0 1 3.58-2.17c1.11-.02 2.17.75 2.85.75.68 0 1.96-.93 3.3-.79.56.02 2.14.23 3.15 1.71-.08.05-1.88 1.1-1.86 3.33M14.2 3.9c.6-.73 1.01-1.74.9-2.75-.87.03-1.92.58-2.55 1.3-.56.65-1.05 1.68-.92 2.67.97.08 1.96-.49 2.57-1.22" />
-        </svg>
+      <SocialButton provider="Apple" onClick={() => void handleAppleSignIn()} disabled={isLoading}>
+        {isLoading ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-slate-900" aria-hidden="true">
+            <path d="M16.37 12.78c.02 2.6 2.28 3.47 2.3 3.48-.02.06-.36 1.24-1.19 2.45-.72 1.05-1.47 2.1-2.65 2.12-1.16.02-1.53-.69-2.86-.69-1.33 0-1.74.67-2.84.71-1.14.04-2-1.13-2.73-2.18-1.49-2.15-2.62-6.07-1.1-8.72a4.24 4.24 0 0 1 3.58-2.17c1.11-.02 2.17.75 2.85.75.68 0 1.96-.93 3.3-.79.56.02 2.14.23 3.15 1.71-.08.05-1.88 1.1-1.86 3.33M14.2 3.9c.6-.73 1.01-1.74.9-2.75-.87.03-1.92.58-2.55 1.3-.56.65-1.05 1.68-.92 2.67.97.08 1.96-.49 2.57-1.22" />
+          </svg>
+        )}
       </SocialButton>
     </div>
   )

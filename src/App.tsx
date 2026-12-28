@@ -4,12 +4,15 @@ import { AccountPage } from '@/pages/AccountPage'
 import { AccountSettingsPage } from '@/pages/AccountSettingsPage'
 import { AllCategoriesPage } from '@/pages/AllCategoriesPage'
 import { BasketPage } from '@/pages/BasketPage'
+import { BragDropPage } from '@/pages/BragDropPage'
 import { BrowsePage } from '@/pages/BrowsePage'
 import { BusinessProfilePage } from '@/pages/BusinessProfilePage'
 import { BusinessesPage } from '@/pages/BusinessesPage'
 import { ReportSellerPage } from '@/pages/ReportSellerPage'
 import { CategoryPage } from '@/pages/CategoryPage'
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage'
+import { DailyBragArticlePage } from '@/pages/DailyBragArticlePage'
+import { DailyBragPage } from '@/pages/DailyBragPage'
 import { DeleteAccountPage } from '@/pages/DeleteAccountPage'
 import { ExploreShnoupPage } from '@/pages/ExploreShnoupPage'
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
@@ -48,6 +51,9 @@ function App() {
         <Route path="/report-seller" element={<ReportSellerPage />} />
         <Route path="/business/:id" element={<BusinessProfilePage />} />
         <Route path="/shnoupons" element={<ShnouponsPage />} />
+        <Route path="/brag-drop" element={<BragDropPage />} />
+        <Route path="/daily-brag" element={<DailyBragPage />} />
+        <Route path="/daily-brag/:slug" element={<DailyBragArticlePage />} />
         <Route path="/explore-shnoup" element={<ExploreShnoupPage />} />
         <Route path="/basket" element={<BasketPage />} />
         <Route path="/wishlist" element={<WishlistPage />} />

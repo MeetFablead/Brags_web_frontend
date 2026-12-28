@@ -315,6 +315,57 @@ export async function fetchVideoById(id: number, signal?: AbortSignal) {
   return data
 }
 
+export interface VideoCommentReply {
+  id: number | string
+  author_name?: string
+  user_name?: string
+  is_seller?: boolean
+  comment?: string
+  content?: string
+  body?: string
+  created_at?: string
+  date?: string
+}
+
+export interface VideoComment {
+  id: number | string
+  user_id?: number
+  author_name?: string
+  user_name?: string
+  avatar_url?: string
+  is_seller?: boolean
+  comment?: string
+  content?: string
+  body?: string
+  created_at?: string
+  date?: string
+  replies?: VideoCommentReply[]
+}
+
+export interface VideoCommentsResponse {
+  status?: 'success' | 'error'
+  message?: string
+  data?: VideoComment[]
+  total?: number
+}
+
+export async function fetchVideoComments(videoId: number, signal?: AbortSignal) {
+  const { data } = await apiClient.get<VideoCommentsResponse>(
+    `customer/videos/${videoId}/comments`,
+    { signal },
+  )
+  return data
+}
+
+export async function postVideoComment(videoId: number, comment: string) {
+  const { data } = await apiClient.post<{
+    status?: 'success' | 'error'
+    message?: string
+    data?: VideoComment
+  }>(`customer/videos/${videoId}/comments`, { comment })
+  return data
+}
+
 /** A business matched by a search, shown alongside the listing results. */
 export interface SearchBrand {
   brand_id: number | null

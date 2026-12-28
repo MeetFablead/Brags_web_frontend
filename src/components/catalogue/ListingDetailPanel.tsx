@@ -1,4 +1,5 @@
 import { AskWynListingWidget } from '@/components/catalogue/AskWynListingWidget'
+import { ListingComments } from '@/components/catalogue/ListingComments'
 import { ListingGallery } from '@/components/catalogue/ListingGallery'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { ReportContentSheet } from '@/components/modals/ReportContentSheet'
@@ -8,6 +9,7 @@ import { cn } from '@/lib/cn'
 import { formatListingPrice } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectBasketError } from '@/store/basketSlice'
+import { selectSiteConfig } from '@/store/cmsSlice'
 import { markPurchased } from '@/store/purchasedSlice'
 import { selectWishlistError } from '@/store/wishlistSlice'
 import type { CallToAction, GuestGate, Listing, ListingDetail } from '@/types/catalogue'
@@ -54,8 +56,14 @@ function asListing(detail: ListingDetail): Listing {
   }
 }
 
+const DEFAULT_LISTING_DISCLAIMER =
+  'Brags and Shnoup are discovery platforms operated by Brags & Partners Ltd. All purchases, bookings and agreements are made directly with the relevant third-party business. Brags & Partners Ltd is not responsible for third-party products, services, listing accuracy, pricing, availability or the fulfilment of transactions. Please verify all details directly with the relevant business before proceeding.'
+
 export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
   const dispatch = useAppDispatch()
+  const siteConfig = useAppSelector(selectSiteConfig)
+  const listingDisclaimer =
+    siteConfig?.listing_disclaimer?.trim() || DEFAULT_LISTING_DISCLAIMER
   const signedIn = useAppSelector((state) => state.auth.user !== null)
   const inBasket = useAppSelector((state) =>
     state.basket.items.some((i) => i.listing.id === listing.id),
@@ -117,8 +125,13 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
         Listing page &ndash; example
       </h2>
 
-      <div className="grid gap-6 rounded-xl bg-white p-4 lg:grid-cols-2 lg:gap-8 lg:p-6">
-        <ListingGallery gallery={listing.gallery} title={listing.title} />
+      <div className="grid items-start gap-6 rounded-xl bg-white p-4 lg:grid-cols-2 lg:gap-8 lg:p-6">
+        <div className="flex flex-col gap-4">
+          <ListingGallery gallery={listing.gallery} title={listing.title} />
+          <p className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-[11px] leading-relaxed text-slate-500">
+            {listingDisclaimer}
+          </p>
+        </div>
 
         {/* Details */}
         <div className="flex flex-col">
@@ -231,7 +244,11 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
             </div>
           )}
 
-          <p className="mt-4 text-[13px] leading-relaxed text-slate-600">{listing.description}</p>
+          {listing.description && (
+            <p className="mt-3.5 text-[13px] leading-relaxed text-slate-600">
+              {listing.description}
+            </p>
+          )}
 
           <AskWynListingWidget listing={listing} />
 
@@ -331,12 +348,12 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
               )}
             </div>
           )}
-          <p className="mt-1.5 text-center text-[11px] text-slate-500">
+          <p className="mt-2.5 text-center text-[11px] text-slate-500">
             You will be taken to {listing.businessName}&rsquo;s own website to complete this.
           </p>
 
           {/* Mark purchased, share and report */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
+          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
             <button
               type="button"
               disabled={purchased}
@@ -369,6 +386,12 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
           </div>
         </div>
       </div>
+
+      <ListingComments
+        listingId={listing.id}
+        onRequireAuth={() => setGate('save items to your Wishlist')}
+        onReport={() => setReportOpen(true)}
+      />
 
       <ReportContentSheet
         open={reportOpen}

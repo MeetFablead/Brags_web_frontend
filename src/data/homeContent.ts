@@ -26,6 +26,7 @@ export const navLinks: { label: string; to: string }[] = [
   { label: 'Local Businesses', to: '/businesses' },
   { label: 'Shnoupons', to: '/shnoupons' },
   { label: 'Our Story', to: '/our-story' },
+  { label: 'The Daily Brag', to: '/daily-brag' },
   { label: 'Help', to: '/help' },
 ]
 

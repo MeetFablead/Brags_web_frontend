@@ -269,7 +269,9 @@ export function videoToListing(item: VideoItem): Listing {
     // Registered listings lead with Add to Basket; web cards hand the consumer
     // straight to the external site (design feedback, item 14).
     cta: isWebCard ? 'website' : 'shop',
-    offer: item.shnoupon_code ? 'Shnoupon' : undefined,
+    offer:
+      item.shnoupon_badge?.trim() ||
+      (item.shnoupon_code ? 'SHNOUPON Available' : undefined),
     shnouponCode: item.shnoupon_code || undefined,
     // Where a non-`shop` call to action sends the consumer. Without this the
     // card's "View Website" button has nothing to open.
@@ -353,7 +355,7 @@ export function videoToListingDetail(item: VideoItem): ListingDetail {
     // neutral label rather than inventing a figure.
     shnoupon: item.shnoupon_code
       ? {
-          discount: 'Exclusive code',
+          discount: item.shnoupon_badge?.trim() || 'SHNOUPON Available',
           summary: businessName
             ? `An exclusive Shnoupon from ${businessName}.`
             : 'An exclusive Shnoupon on this listing.',

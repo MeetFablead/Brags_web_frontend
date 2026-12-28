@@ -2,11 +2,13 @@ import {
   forgotPassword,
   deleteCustomerAccount,
   loginCustomer,
+  loginWithAppleApi,
   loginWithGoogleApi,
   logoutCustomer,
   registerCustomer,
   requestMagicLinkApi,
   verifyMagicLinkApi,
+  type AppleAuthPayload,
   type ForgotPasswordPayload,
   type GoogleAuthPayload,
   type LoginCustomerPayload,
@@ -206,6 +208,37 @@ export const loginWithGoogle = createAsyncThunk<
   }
 })
 
+export const loginWithApple = createAsyncThunk<
+  AuthResponse,
+  AppleAuthPayload,
+  { rejectValue: string }
+>('auth/loginWithApple', async (payload, { rejectWithValue }) => {
+  try {
+    const res = await loginWithAppleApi(payload)
+    if (res.success === false || res.status === 'error') {
+      return rejectWithValue(res.message ?? 'Apple sign-in failed.')
+    }
+
+    const rawUser = res.user ?? res.data?.user
+    const token = res.token ?? res.access_token ?? res.data?.token ?? res.data?.access_token ?? ''
+    const claims = payload.id_token ? decodeJwtPayload(payload.id_token) : null
+    const claimEmail = typeof claims?.email === 'string' ? claims.email : undefined
+
+    const email = rawUser?.email ?? res.data?.email ?? claimEmail ?? ''
+    const dataName = [res.data?.first_name, res.data?.last_name].filter(Boolean).join(' ').trim()
+    const name =
+      rawUser?.full_name ??
+      rawUser?.name ??
+      res.data?.display_name ??
+      (dataName || payload.full_name) ??
+      (email ? email.split('@')[0] : 'Apple User')
+
+    return { user: { name, email }, token }
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Apple sign-in failed.'))
+  }
+})
+
 export const deleteAccount = createAsyncThunk<void, void, { rejectValue: string }>(
   'auth/deleteAccount',
   async (_, { rejectWithValue }) => {
@@ -382,6 +415,22 @@ const authSlice = createSlice({
       .addCase(loginWithGoogle.rejected, (state, action) => {
         state.status = 'failed'
         state.error = action.payload ?? 'Google sign-in failed.'
+      })
+      .addCase(loginWithApple.pending, (state) => {
+        state.status = 'loading'
+        state.error = null
+      })
+      .addCase(loginWithApple.fulfilled, (state, action) => {
+        state.status = 'succeeded'
+        state.user = action.payload.user
+        state.token = action.payload.token
+        state.pendingEmail = null
+        state.debugToken = null
+        state.debugMagicLink = null
+      })
+      .addCase(loginWithApple.rejected, (state, action) => {
+        state.status = 'failed'
+        state.error = action.payload ?? 'Apple sign-in failed.'
       })
   },
 })

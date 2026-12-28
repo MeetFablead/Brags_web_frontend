@@ -1,6 +1,7 @@
+import shnoupLogo from '@/assets/shnoup_logo.png'
 import { ShnouponCard, ShnouponCardSkeleton } from '@/components/catalogue/ShnouponCard'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { SHNOUP_APP_SCHEME, SHNOUP_WEB_URL, openShnoup } from '@/lib/shnoup'
+import { SHNOUP_WEB_URL, openShnoup } from '@/lib/shnoup'
 import { feedToShnouponEntries } from '@/lib/shnouponEntries'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
@@ -10,32 +11,31 @@ import {
   selectBrowseVideosStatus,
 } from '@/store/catalogueSlice'
 import { loadCoupons, selectCoupons } from '@/store/couponsSlice'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Heart, ShoppingBasket, Sparkles } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  FaArrowRightArrowLeft,
-  FaGlobe,
-  FaMobileScreenButton,
-  FaTag,
-  FaUserCheck,
-} from 'react-icons/fa6'
+import { FaGlobe, FaMobileScreenButton, FaTag } from 'react-icons/fa6'
 
 const FEATURES = [
   {
+    icon: Heart,
+    title: 'Swipe left to Wishlist',
+    body: 'Save products, services, experiences and businesses you love in one tap.',
+  },
+  {
+    icon: ShoppingBasket,
+    title: 'Swipe right to Basket',
+    body: 'Add discoveries straight to your shared Basket across Shnoup and Brags.',
+  },
+  {
+    icon: Sparkles,
+    title: 'Ask Wyn AI-powered discovery',
+    body: 'Get instant, tailored recommendations powered by Ask Wyn AI search.',
+  },
+  {
     icon: FaTag,
-    title: 'Offers first',
-    body: 'Shnoup leads with discounts: Shnoupons, flash deals and member-only codes.',
-  },
-  {
-    icon: FaUserCheck,
-    title: 'One free account',
-    body: 'Your Brags sign-in works on Shnoup. Nothing extra to create, nothing extra to pay.',
-  },
-  {
-    icon: FaArrowRightArrowLeft,
-    title: 'Switch any time',
-    body: 'Jump between discovery on Brags and deals on Shnoup without losing your place.',
+    title: 'Exclusive Shnoupons',
+    body: 'Unlock member-only discount codes and offers from registered businesses.',
   },
 ]
 
@@ -43,7 +43,7 @@ const FEATURES = [
 const FEED_PER_PAGE = 100
 const PREVIEW_CARDS = 4
 
-/** Screen 8 — Explore Shnoup Switcher. */
+/** Screen 8 — Explore Shnoup. */
 export function ExploreShnoupPage() {
   const dispatch = useAppDispatch()
   const signedIn = useAppSelector(selectIsAuthenticated)
@@ -73,20 +73,22 @@ export function ExploreShnoupPage() {
     <div className="mx-auto max-w-[1280px] px-4 py-6">
       <PageHeader
         title="Explore Shnoup"
-        subtitle="The offers half of the Brags ecosystem"
+        subtitle="Social meets shopping. The new way to shop."
         crumbs={[{ label: 'Explore Shnoup' }]}
       />
 
-      <section className="bg-navy-800 overflow-hidden rounded-xl px-6 py-8 text-white sm:px-10 sm:py-10">
+      <section className="bg-navy-800 overflow-hidden rounded-2xl px-6 py-8 text-white sm:px-10 sm:py-10">
+        <img src={shnoupLogo} alt="Shnoup" className="mb-4 h-16 w-auto object-contain" />
         <p className="text-accent-400 text-[11px] font-bold tracking-wider uppercase">
-          Brags ↔ Shnoup
+          Social meets shopping · The new way to shop
         </p>
         <h2 className="mt-2 max-w-xl text-2xl font-extrabold sm:text-3xl">
-          Brags finds it. Shnoup discounts it.
+          Discover. Swipe. SHNOUP.
         </h2>
-        <p className="mt-2 max-w-xl text-[13px] text-white/75">
-          Shnoup is the companion platform where the same registered businesses publish their
-          offers. Opening it uses the Shnoup app if you have it, and {SHNOUP_WEB_URL} if you do not.
+        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-white/80">
+          Discover exciting products, services, experiences and businesses through engaging video
+          content and AI-powered discovery. Simply swipe to shop. It’s fun, easy and completely
+          free.
         </p>
 
         <div className="mt-6 flex flex-wrap gap-3">
@@ -96,7 +98,7 @@ export function ExploreShnoupPage() {
             className="text-navy-900 flex items-center gap-2 rounded-full bg-white px-6 py-3 text-[13px] font-bold transition hover:bg-slate-100"
           >
             <FaMobileScreenButton className="h-3.5 w-3.5" aria-hidden="true" />
-            Open the Shnoup app
+            Open Shnoup App
           </button>
           <a
             href={SHNOUP_WEB_URL}
@@ -105,16 +107,16 @@ export function ExploreShnoupPage() {
             className="flex items-center gap-2 rounded-full border border-white/30 px-6 py-3 text-[13px] font-semibold text-white transition hover:bg-white/10"
           >
             <FaGlobe className="h-3.5 w-3.5" aria-hidden="true" />
-            Open on the web
+            Explore on Web
           </a>
         </div>
 
-        <p className="mt-3 text-[11px] text-white/50">
-          App link: <code>{SHNOUP_APP_SCHEME}</code> · Web fallback: {SHNOUP_WEB_URL}
+        <p className="mt-5 text-[12px] font-semibold text-white/70">
+          Powered by Brags. Two platforms. One experience.
         </p>
       </section>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {FEATURES.map(({ icon: Icon, title, body }) => (
           <article key={title} className="rounded-xl border border-slate-200 bg-white p-5">
             <span className="bg-tile text-accent-500 mb-3 grid h-10 w-10 place-items-center rounded-lg">

@@ -1,4 +1,6 @@
+import { BragDropBanner } from '@/components/home/BragDropBanner'
 import { CategoryTiles } from '@/components/home/CategoryTiles'
+import { DailyBragBanner } from '@/components/home/DailyBragBanner'
 import { HeroBanner } from '@/components/home/HeroBanner'
 import { HowItWorks } from '@/components/home/HowItWorks'
 import { LatestShnoupons } from '@/components/home/LatestShnoupons'
@@ -10,6 +12,7 @@ import { PromoBanners } from '@/components/home/PromoBanners'
 import { RegistrationPrompt } from '@/components/home/RegistrationPrompt'
 import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
+import { selectIsAuthenticated } from '@/store/authSlice'
 import { fetchHomepageContent } from '@/store/cmsSlice'
 import {
   fetchVideos,
@@ -30,6 +33,7 @@ const FEATURED_PER_PAGE = 12
 
 export function HomePage() {
   const dispatch = useAppDispatch()
+  const signedIn = useAppSelector(selectIsAuthenticated)
   const videos = useAppSelector(selectVideos)
 
   useEffect(() => {
@@ -53,14 +57,14 @@ export function HomePage() {
   useEffect(() => {
     const promise = dispatch(loadRecentlyViewed())
     return () => promise.abort()
-  }, [dispatch])
+  }, [dispatch, signedIn])
 
   // External web cards carry no seller, so they are left out of the product
   // rows; they still reach consumers through search.
   const featured = useMemo(() => videos.filter(hasSeller).map(videoToListing), [videos])
 
   return (
-    <div className="mx-auto flex max-w-[1280px] flex-col gap-10 px-4 pt-2.5 pb-10">
+    <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-4 pt-2.5 pb-10 sm:gap-10">
       {/* Hero and tiles stay tightly grouped, as in the design */}
       <div className="flex flex-col gap-5">
         <HeroBanner />
@@ -106,7 +110,14 @@ export function HomePage() {
 
       <HowItWorks />
 
-      <OurStoryBanner />
+      <div className="flex flex-col gap-3.5 sm:gap-5">
+        <OurStoryBanner />
+
+        <div className="grid gap-3.5 sm:gap-5 lg:grid-cols-2">
+          <DailyBragBanner />
+          <BragDropBanner />
+        </div>
+      </div>
 
       <RegistrationPrompt />
 

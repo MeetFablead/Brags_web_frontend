@@ -38,10 +38,15 @@ export interface RecentlyViewedPayload {
  * product rows, which is where this list is shown.
  */
 function toListings(items: RecentlyViewedItem[]): Listing[] {
-  return items
-    .filter((item) => item?.id !== undefined && item.id !== null)
-    .filter(hasSeller)
-    .map(videoToListing)
+  const seen = new Set<number>()
+  const unique: RecentlyViewedItem[] = []
+  for (const item of items) {
+    if (item?.id === undefined || item.id === null) continue
+    if (seen.has(item.id)) continue
+    seen.add(item.id)
+    if (hasSeller(item)) unique.push(item)
+  }
+  return unique.map(videoToListing)
 }
 
 export const loadRecentlyViewed = createAsyncThunk<

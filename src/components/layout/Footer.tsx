@@ -25,8 +25,10 @@ const FOOTER_COLUMNS = [
       { label: 'Experiences', to: '/browse/experiences' },
       { label: 'Local businesses', to: '/businesses' },
       { label: 'Shnoupons', to: '/shnoupons' },
+      { label: 'BragDrop', to: '/brag-drop' },
       { label: 'Explore Shnoup', to: '/explore-shnoup' },
       { label: 'Our Story', to: '/our-story' },
+      { label: 'The Daily Brag', to: '/daily-brag' },
     ],
   },
   {

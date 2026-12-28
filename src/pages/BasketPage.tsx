@@ -4,6 +4,7 @@ import { loadCoupons } from '@/store/couponsSlice'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ConfirmDialog } from '@/components/modals/ConfirmDialog'
 import { useAppDispatch, useAppSelector } from '@/store'
+import { selectSiteConfig } from '@/store/cmsSlice'
 import {
   clearBasketError,
   clearMergeSummary,
@@ -52,6 +53,7 @@ export function BasketPage() {
   const markingId = useAppSelector(selectPurchasedMarkingId)
   const purchasedError = useAppSelector(selectPurchasedError)
   const purchasedMessage = useAppSelector(selectPurchasedMessage)
+  const siteConfig = useAppSelector(selectSiteConfig)
   const dispatch = useAppDispatch()
   const { toggle: toggleSaved } = useToggleWishlist()
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null)
@@ -353,9 +355,9 @@ export function BasketPage() {
           </ul>
 
           <div className="mt-5 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[12px] text-slate-600">
-              Brags does not process payments. Each item is bought on the business&rsquo;s own
-              website.
+            <p className="text-[11px] leading-relaxed text-slate-500">
+              {siteConfig?.basket_disclaimer?.trim() ||
+                'Adding an item to your Basket does not constitute a purchase, reservation or order. All transactions are completed directly with the relevant third-party business. Brags & Partners Ltd is not responsible for third-party transactions, payments, delivery, cancellations, returns, refunds or disputes.'}
             </p>
             <button
               type="button"

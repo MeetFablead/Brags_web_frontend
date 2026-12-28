@@ -131,10 +131,19 @@ export function ListingCard({ listing, className, showShnouponBadge = false }: L
 
           {/* The Shnoupon flash is opt-in — see `showShnouponBadge`. The code
               itself is never printed here; it is revealed in the Basket. */}
-          {showShnouponBadge && listing.shnouponCode && (
-            <span className="bg-badge absolute bottom-2 left-2 rounded-full px-2.5 py-[3px] text-[10px] font-extrabold tracking-wide text-white uppercase shadow-sm">
-              Shnoupon
-            </span>
+          {(listing.shnouponCode || (showShnouponBadge && listing.offer)) && (
+            <div className="absolute bottom-2 left-2 flex flex-wrap gap-1">
+              {listing.shnouponCode && (
+                <span className="bg-badge rounded-full px-2.5 py-[3px] text-[10px] font-extrabold tracking-wide text-white uppercase shadow-sm">
+                  SHNOUPON Available
+                </span>
+              )}
+              {listing.offer && listing.offer !== 'SHNOUPON Available' && (
+                <span className="bg-navy-800 rounded-full px-2 py-[3px] text-[10px] font-bold text-white shadow-sm">
+                  {listing.offer}
+                </span>
+              )}
+            </div>
           )}
 
           {/* Only the Wishlist state is otherwise laid over the image; basket
