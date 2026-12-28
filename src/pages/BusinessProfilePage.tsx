@@ -8,21 +8,38 @@ import { filterAndSortListings } from '@/lib/filterListings'
 import { ShnouponCard } from '@/components/catalogue/ShnouponCard'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
+import type { VideoItem } from '@/api/catalogue'
 import { sellerDisplayName } from '@/api/brands'
 import { cn } from '@/lib/cn'
 import { feedToShnouponEntries } from '@/lib/shnouponEntries'
 import { PLACEHOLDER_IMAGE, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { loadBrandSeller, loadBrands, selectBrands } from '@/store/brandsSlice'
 import {
+  clearFollowError,
+  loadBrandProfile,
+  loadBrandSeller,
+  loadBrands,
+  loadFollowedBrands,
+  selectBrandProfile,
+  selectBrandSellerStatus,
+  selectBrands,
+  selectFollowBusy,
+  selectFollowError,
+  selectFollowedBrands,
+  toggleFollowBrand,
+} from '@/store/brandsSlice'
+import {
+  fetchBrandVideos,
   fetchBusinessFeed,
+  selectBrandVideos,
+  selectBrandVideosStatus,
   selectBusinessVideos,
   selectBusinessVideosStatus,
 } from '@/store/catalogueSlice'
 import { loadCoupons, selectCoupons } from '@/store/couponsSlice'
 import { toggleSavedBusiness } from '@/store/savedBusinessesSlice'
 import type { BusinessSummary } from '@/types/catalogue'
-import { Heart, Play } from 'lucide-react'
+import { Heart, Loader2, Play } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -30,6 +47,7 @@ import {
   FaFlag,
   FaGlobe,
   FaLocationDot,
+  FaPhone,
   FaShareNodes,
   FaStar,
   FaWhatsapp,
@@ -53,12 +71,18 @@ export function BusinessProfilePage() {
   const feedStatus = useAppSelector(selectBusinessVideosStatus)
 
   const brands = useAppSelector(selectBrands)
+  const brandProfile = useAppSelector(selectBrandProfile(id))
+  const brandVideos = useAppSelector(selectBrandVideos(id))
+  const brandVideosStatus = useAppSelector(selectBrandVideosStatus(id))
+  const followedBrands = useAppSelector(selectFollowedBrands)
+  const followBusy = useAppSelector(selectFollowBusy(id))
+  const followError = useAppSelector(selectFollowError)
   const seller = useAppSelector((state) => state.brands.sellers[id])
+  const sellerStatus = useAppSelector(selectBrandSellerStatus(id))
   const coupons = useAppSelector(selectCoupons)
 
-  // The profile is addressed by brand id. Three sources feed it: the brand
-  // record, the seller behind it (the only route that carries a seller's
-  // name), and that brand's listings from the feed.
+  // The profile is addressed by brand id. Load the brand record, seller
+  // record (which also includes published listings), and filtered brand feed.
   useEffect(() => {
     const promise = dispatch(fetchBusinessFeed())
     return () => promise.abort()
@@ -72,46 +96,92 @@ export function BusinessProfilePage() {
 
   useEffect(() => {
     if (!id) return
-    const promise = dispatch(loadBrandSeller(id))
-    return () => promise.abort()
+    dispatch(clearFollowError())
+    const sellerReq = dispatch(loadBrandSeller(id))
+    const brandReq = dispatch(loadBrandProfile(id))
+    const videosReq = dispatch(fetchBrandVideos(id))
+    return () => {
+      sellerReq.abort()
+      brandReq.abort()
+      videosReq.abort()
+    }
   }, [dispatch, id])
 
-  // Only a signed-in customer has a wallet, and only they may be told what a
-  // code is worth; a guest sees that an offer exists.
+  // Only a signed-in customer has a wallet / followed brands list.
   useEffect(() => {
     if (!signedIn) return
-    const promise = dispatch(loadCoupons())
-    return () => promise.abort()
+    const couponsReq = dispatch(loadCoupons())
+    const followedReq = dispatch(loadFollowedBrands())
+    return () => {
+      couponsReq.abort()
+      followedReq.abort()
+    }
   }, [dispatch, signedIn])
 
-  const brand = useMemo(() => brands.find((item) => String(item.brand_id) === id), [brands, id])
-
-  // A listing belongs here if either its brand or its seller matches the id:
-  // the feed labels items by brand, older links address the seller.
-  const sellerListings = useMemo(
-    () => feed.filter((item) => String(item.brand_id) === id || String(item.seller_id) === id),
-    [feed, id],
+  const brand = useMemo(
+    () => brandProfile ?? brands.find((item) => String(item.brand_id) === id),
+    [brandProfile, brands, id],
   )
 
-  // Everything else the header says comes from the brand's own listings: the
-  // first listing carrying a given field wins, and a field no listing carries
-  // is simply not shown.
+  // Prefer listings returned directly on the seller/brand endpoints, falling back
+  // to any matching records already loaded in the general discovery feed.
+  const sellerListings = useMemo(() => {
+    const byId = new Map<number, VideoItem>()
+    const sellerId = seller?.seller_id
+    for (const item of seller?.videos ?? []) byId.set(item.id, item)
+    for (const item of brandVideos) byId.set(item.id, item)
+    for (const item of feed) {
+      if (
+        String(item.brand_id) === id ||
+        String(item.seller_id) === id ||
+        (sellerId !== undefined && item.seller_id === sellerId)
+      ) {
+        if (!byId.has(item.id)) byId.set(item.id, item)
+      }
+    }
+    return Array.from(byId.values())
+  }, [seller?.videos, seller?.seller_id, brandVideos, feed, id])
+
+  // Header contact & category details come from the seller/brand endpoints first,
+  // then fall back to the brand's own listings.
   const contact = useMemo(() => {
-    const first = (pick: (item: (typeof sellerListings)[number]) => string | undefined) => {
+    const first = (pick: (item: VideoItem) => string | undefined) => {
       for (const item of sellerListings) {
         const value = pick(item)?.trim()
         if (value) return value
       }
       return undefined
     }
+    const sellerCategories =
+      seller?.categories && seller.categories.length > 0
+        ? seller.categories.join(', ')
+        : seller?.categories_raw?.trim() || undefined
+    const brandCategories =
+      brandProfile?.categories && brandProfile.categories.length > 0
+        ? brandProfile.categories.join(', ')
+        : brandProfile?.categories_raw?.trim() || undefined
+
     return {
-      website: first((item) => item.destination_link),
-      whatsapp: first((item) => (item.has_whatsapp ? item.whatsapp_url : undefined)),
-      reviews: first((item) => item.product_reviews_link),
-      category: first((item) => item.category_name),
+      website:
+        seller?.destination_link?.trim() ||
+        seller?.website_url?.trim() ||
+        seller?.website?.trim() ||
+        brandProfile?.website?.trim() ||
+        first((item) => item.destination_link || item.website_url),
+      phone:
+        seller?.phone?.trim() ||
+        seller?.phone_number?.trim() ||
+        seller?.telephone?.trim() ||
+        first((item) => item.phone || item.phone_number || item.telephone),
+      whatsapp:
+        seller?.whatsapp_url?.trim() ||
+        first((item) => (item.has_whatsapp ? item.whatsapp_url : undefined)),
+      reviews:
+        seller?.product_reviews_link?.trim() || first((item) => item.product_reviews_link),
+      category: sellerCategories || brandCategories || first((item) => item.category_name),
       location: first((item) => item.location),
     }
-  }, [sellerListings])
+  }, [sellerListings, seller, brandProfile])
 
   const shnouponEntries = useMemo(
     () => feedToShnouponEntries(sellerListings, coupons),
@@ -119,6 +189,8 @@ export function BusinessProfilePage() {
   )
 
   const feedLoading = feedStatus === 'idle' || feedStatus === 'loading'
+  const listingsLoading =
+    sellerStatus === 'loading' || brandVideosStatus === 'loading' || feedLoading
 
   const [tab, setTab] = useState<Tab>('listings')
   const [listQuery, setListQuery] = useState('')
@@ -171,12 +243,18 @@ export function BusinessProfilePage() {
   const followerCount = seller?.follower_count ?? brand?.follower_count
   const shnouponCount = seller?.shnoupon_count ?? shnouponEntries.length
 
-  // The other storefronts this seller publishes under.
-  const sellerBrands = (seller?.brands ?? [])
-    .map((item) => ({ id: item.brand_id, label: (item.store_name ?? item.name ?? '').trim() }))
+  // The storefronts this seller publishes under (`approved_brands` and/or `brands`).
+  const sellerBrands = [...(seller?.approved_brands ?? []), ...(seller?.brands ?? [])]
+    .map((item) => ({
+      id: item.brand_id ?? item.id,
+      label: (item.store_name ?? item.name ?? '').trim(),
+    }))
     .filter((item) => item.label)
+    .filter(
+      (item, index, list) =>
+        list.findIndex((other) => other.label.toLowerCase() === item.label.toLowerCase()) === index,
+    )
 
-  // What the Follow list stores. Local-only: there is no follow endpoint yet.
   const business: BusinessSummary = {
     id,
     name,
@@ -185,12 +263,28 @@ export function BusinessProfilePage() {
     logoUrl: avatarUrl,
     listingCount,
   }
-  const saved = savedBusinesses.some((item) => item.id === id)
+  const savedLocal = savedBusinesses.some((item) => item.id === id)
+  const isFollowed = Boolean(
+    brandProfile?.is_followed ??
+      brand?.is_followed ??
+      (followedBrands.some((b) => String(b.brand_id) === id) || savedLocal),
+  )
   const mediaListings = listings.filter((listing) => listing.hasVideo)
 
-  const onSave = () => {
-    if (signedIn) dispatch(toggleSavedBusiness(business))
-    else setGateOpen(true)
+  const onSave = async () => {
+    if (!signedIn) {
+      setGateOpen(true)
+      return
+    }
+    if (followBusy) return
+    const result = await dispatch(
+      toggleFollowBrand({ brandId: id, currentlyFollowed: isFollowed }),
+    )
+    if (toggleFollowBrand.fulfilled.match(result)) {
+      if (result.payload.isFollowed !== savedLocal) {
+        dispatch(toggleSavedBusiness(business))
+      }
+    }
   }
 
   const onShare = async () => {
@@ -239,7 +333,7 @@ export function BusinessProfilePage() {
             <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Seller</p>
             <h2 className="text-navy-800 flex items-center gap-1.5 text-lg font-extrabold">
               {name}
-              {seller?.is_verified && (
+              {(seller?.is_verified || brandProfile?.verified) && (
                 <FaCircleCheck
                   className="text-accent-500 h-4 w-4"
                   aria-label="Verified seller"
@@ -293,10 +387,13 @@ export function BusinessProfilePage() {
             )}
 
             {/* Contact actions — only the ones this seller actually published. */}
-            {(contact.website || contact.whatsapp || contact.reviews) && (
+            {(contact.website || contact.phone || contact.whatsapp || contact.reviews) && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {contact.website && (
                   <ContactAction icon={FaGlobe} label="Website Link" href={contact.website} />
+                )}
+                {contact.phone && (
+                  <ContactAction icon={FaPhone} label="Call Now" href={`tel:${contact.phone}`} />
                 )}
                 {contact.whatsapp && (
                   <ContactAction icon={FaWhatsapp} label="WhatsApp" href={contact.whatsapp} />
@@ -323,16 +420,23 @@ export function BusinessProfilePage() {
 
             <button
               type="button"
+              disabled={followBusy}
               onClick={onSave}
-              aria-pressed={saved}
-              aria-label={saved ? 'Unfollow this business' : 'Follow this business'}
+              aria-pressed={isFollowed}
+              aria-label={isFollowed ? 'Unfollow this business' : 'Follow this business'}
               className={cn(
-                'hover:border-accent-400 flex h-10 items-center gap-1.5 rounded-full border px-4 text-[13px] font-semibold transition',
-                saved ? 'border-badge text-badge bg-pink-50/60' : 'border-slate-300 text-slate-700',
+                'hover:border-accent-400 flex h-10 items-center gap-1.5 rounded-full border px-4 text-[13px] font-semibold transition disabled:opacity-60',
+                isFollowed
+                  ? 'border-badge text-badge bg-pink-50/60'
+                  : 'border-slate-300 text-slate-700',
               )}
             >
-              <Heart className={cn('h-4 w-4', saved && 'fill-badge')} />
-              {saved ? 'Following' : 'Follow'}
+              {followBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Heart className={cn('h-4 w-4', isFollowed && 'fill-badge')} />
+              )}
+              {isFollowed ? 'Following' : 'Follow'}
             </button>
 
             <button
@@ -354,6 +458,15 @@ export function BusinessProfilePage() {
             </Link>
           </div>
         </div>
+
+        {followError && (
+          <p
+            role="alert"
+            className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
+          >
+            {followError}
+          </p>
+        )}
 
         {shared && (
           <p className="mt-3 text-[12px] font-semibold text-[#2fa84f]">Link copied to clipboard.</p>
@@ -395,28 +508,39 @@ export function BusinessProfilePage() {
             <h3 className="text-navy-800 mb-3 text-[15px] font-extrabold">
               Published listings ({listingCount})
             </h3>
-            {listings.length > 0 && (
-              <CollectionToolbar
-                query={listQuery}
-                onQueryChange={setListQuery}
-                placeholder={`Search ${name}'s listings...`}
-                priceRange={listPriceRange}
-                onPriceRangeChange={setListPriceRange}
-                shnouponOnly={listShnouponOnly}
-                onShnouponOnlyChange={setListShnouponOnly}
-                sort={listSort}
-                onSortChange={setListSort}
-              />
+            {listings.length === 0 && listingsLoading ? (
+              <p
+                aria-busy="true"
+                className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-10 text-center text-[13px] text-slate-500"
+              >
+                Loading listings...
+              </p>
+            ) : (
+              <>
+                {listings.length > 0 && (
+                  <CollectionToolbar
+                    query={listQuery}
+                    onQueryChange={setListQuery}
+                    placeholder={`Search ${name}'s listings...`}
+                    priceRange={listPriceRange}
+                    onPriceRangeChange={setListPriceRange}
+                    shnouponOnly={listShnouponOnly}
+                    onShnouponOnlyChange={setListShnouponOnly}
+                    sort={listSort}
+                    onSortChange={setListSort}
+                  />
+                )}
+                <ListingGrid
+                  listings={filterAndSortListings(listings, {
+                    query: listQuery,
+                    priceRange: listPriceRange,
+                    shnouponOnly: listShnouponOnly,
+                    sort: listSort,
+                  })}
+                  showShnouponBadge
+                />
+              </>
             )}
-            <ListingGrid
-              listings={filterAndSortListings(listings, {
-                query: listQuery,
-                priceRange: listPriceRange,
-                shnouponOnly: listShnouponOnly,
-                sort: listSort,
-              })}
-              showShnouponBadge
-            />
           </>
         )}
 
@@ -429,12 +553,31 @@ export function BusinessProfilePage() {
                     to={`/listing/${listing.id}`}
                     className="relative block aspect-square overflow-hidden rounded-xl bg-slate-100"
                   >
-                    <img
-                      src={listing.imageUrl}
-                      alt={listing.title}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
+                    {listing.posterVideoUrl ? (
+                      <>
+                        <img
+                          src={listing.imageUrl}
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 h-full w-full object-cover"
+                        />
+                        <video
+                          src={`${listing.posterVideoUrl}#t=0.1`}
+                          preload="metadata"
+                          muted
+                          playsInline
+                          aria-label={listing.title}
+                          className="relative h-full w-full object-cover"
+                        />
+                      </>
+                    ) : (
+                      <img
+                        src={listing.imageUrl}
+                        alt={listing.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    )}
                     <span className="absolute inset-0 grid place-items-center bg-black/25">
                       <span className="grid h-10 w-10 place-items-center rounded-full bg-black/65 text-white">
                         <Play className="h-4 w-4 translate-x-px fill-current" aria-hidden="true" />

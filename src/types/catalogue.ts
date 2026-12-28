@@ -105,6 +105,9 @@ export interface ListingDetail {
   cta: CallToAction
   /** The business's own site, opened by the external CTA. */
   externalUrl: string
+  phone?: string
+  whatsappUrl?: string
+  reviewsUrl?: string
   description: string
   categoryLabel: string
   /** Offer attached to the listing; the code is hidden until sign-in. */

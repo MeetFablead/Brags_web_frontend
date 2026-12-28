@@ -5,6 +5,7 @@ import { ReportContentSheet } from '@/components/modals/ReportContentSheet'
 import { useAddToBasket } from '@/hooks/useAddToBasket'
 import { useToggleWishlist } from '@/hooks/useToggleWishlist'
 import { cn } from '@/lib/cn'
+import { formatListingPrice } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectBasketError } from '@/store/basketSlice'
 import { markPurchased } from '@/store/purchasedSlice'
@@ -22,8 +23,11 @@ import {
   FaFlag,
   FaGlobe,
   FaLock,
+  FaPhone,
   FaShareNodes,
+  FaStar,
   FaTag,
+  FaWhatsapp,
 } from 'react-icons/fa6'
 
 const CTA_COPY: Record<CallToAction, { label: string; icon: typeof FaGlobe }> = {
@@ -48,19 +52,6 @@ function asListing(detail: ListingDetail): Listing {
     cta: detail.cta,
     offer: detail.discount,
   }
-}
-
-/** Renders the price according to the listing's pricing mode (brief §08). */
-function formatPrice(listing: ListingDetail) {
-  if (listing.priceMode === 'on-application') return 'Price on application'
-  if (listing.priceMode === 'hidden' || listing.price === undefined) return 'See website'
-
-  const amount = new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency: listing.currency,
-  }).format(listing.price)
-
-  return listing.priceMode === 'from' ? `From ${amount}` : amount
 }
 
 export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
@@ -89,6 +80,7 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
 
   const cta = CTA_COPY[listing.cta]
   const CtaIcon = cta.icon
+  const priceInfo = formatListingPrice(listing)
 
   /** Runs `action` when signed in, otherwise opens the guest prompt. */
   const guarded = (reason: GuestGate, action: () => void) => () => {
@@ -169,7 +161,16 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
             </button>
           </div>
 
-          <p className="mt-3 text-2xl font-extrabold text-slate-900">{formatPrice(listing)}</p>
+          <p
+            className={cn(
+              'mt-3',
+              priceInfo.isEnquire || listing.priceMode === 'on-application'
+                ? 'text-base font-semibold text-slate-600'
+                : 'text-2xl font-extrabold text-slate-900',
+            )}
+          >
+            {priceInfo.label}
+          </p>
 
           {listing.discount && (
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -293,6 +294,42 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
               <CtaIcon className="h-3.5 w-3.5" aria-hidden="true" />
               View &amp; Buy
             </a>
+          )}
+
+          {(listing.phone || listing.whatsappUrl || listing.reviewsUrl) && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {listing.phone && (
+                <a
+                  href={`tel:${listing.phone}`}
+                  className="bg-tile text-navy-800 hover:bg-tile-hover flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-semibold transition"
+                >
+                  <FaPhone className="text-accent-500 h-3 w-3" aria-hidden="true" />
+                  Call Now
+                </a>
+              )}
+              {listing.whatsappUrl && (
+                <a
+                  href={listing.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-tile text-navy-800 hover:bg-tile-hover flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-semibold transition"
+                >
+                  <FaWhatsapp className="text-accent-500 h-3.5 w-3.5" aria-hidden="true" />
+                  WhatsApp
+                </a>
+              )}
+              {listing.reviewsUrl && (
+                <a
+                  href={listing.reviewsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-tile text-navy-800 hover:bg-tile-hover flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-semibold transition"
+                >
+                  <FaStar className="text-accent-500 h-3 w-3" aria-hidden="true" />
+                  View Reviews
+                </a>
+              )}
+            </div>
           )}
           <p className="mt-1.5 text-center text-[11px] text-slate-500">
             You will be taken to {listing.businessName}&rsquo;s own website to complete this.

@@ -1,3 +1,4 @@
+import type { VideoItem } from '@/api/catalogue'
 import { apiClient } from '@/api/client'
 
 /**
@@ -20,6 +21,12 @@ export interface Brand {
   /** "2026-12-25 10:54:23" — a space, not an ISO "T". */
   date_created: string
   brand_post_id: number
+  website?: string
+  verified?: boolean
+  seller_id?: number
+  categories?: string[]
+  categories_raw?: string
+  shnoupon_offers?: string[]
 }
 
 export interface BrandsPage {
@@ -127,6 +134,8 @@ export function hasMoreBrands(res: BrandsResponse | undefined): boolean {
  * avatar but no name.
  */
 export interface BrandSeller {
+  brand_id?: number
+  brand_name?: string
   seller_id?: number
   name?: string
   seller_name?: string
@@ -134,13 +143,74 @@ export interface BrandSeller {
   store_name?: string
   avatar_url?: string
   bio?: string
+  phone?: string
+  phone_number?: string
+  telephone?: string
+  whatsapp_number?: string
+  whatsapp_url?: string
+  product_reviews_link?: string
+  website?: string
+  website_url?: string
+  destination_link?: string
+  categories?: string[]
+  categories_raw?: string
   is_verified?: boolean
   follower_count?: number
   listing_count?: number
   video_count?: number
   shnoupon_count?: number
   /** The other storefronts this seller publishes under. */
-  brands?: { brand_id?: number; store_name?: string; name?: string }[]
+  brands?: { id?: number; brand_id?: number; store_name?: string; name?: string }[]
+  approved_brands?: { id?: number; brand_id?: number; store_name?: string; name?: string }[]
+  /** Full published listings returned by `customer/brands/{id}/seller`. */
+  videos?: VideoItem[]
+}
+
+export interface BrandDetailResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+  data?: Brand
+}
+
+export interface FollowResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+  data?: {
+    brand_id?: number
+    is_followed?: boolean
+    follower_count?: number
+  }
+}
+
+export async function fetchBrandById(brandId: string | number, signal?: AbortSignal) {
+  const { data } = await apiClient.get<BrandDetailResponse>(
+    `customer/brands/${encodeURIComponent(String(brandId))}`,
+    { signal },
+  )
+  return data
+}
+
+export async function fetchFollowedBrands(signal?: AbortSignal) {
+  const { data } = await apiClient.get<BrandsResponse>('customer/brands/followed', { signal })
+  return data
+}
+
+export async function followBrandApi(brandId: string | number) {
+  const id = Number(brandId)
+  const { data } = await apiClient.post<FollowResponse>('customer/brands/follow', {
+    brand_id: Number.isFinite(id) ? id : brandId,
+  })
+  return data
+}
+
+export async function unfollowBrandApi(brandId: string | number) {
+  const id = Number(brandId)
+  const { data } = await apiClient.post<FollowResponse>('customer/brands/unfollow', {
+    brand_id: Number.isFinite(id) ? id : brandId,
+  })
+  return data
 }
 
 export interface BrandSellerResponse {

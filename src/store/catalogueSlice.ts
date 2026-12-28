@@ -73,6 +73,9 @@ interface CatalogueState {
   businessVideos: VideoItem[]
   businessVideosStatus: RequestStatus
   businessVideosError: string | null
+  /** Published listings fetched directly for one brand (`customer/videos?brand_id=...`). */
+  brandVideos: Record<string, VideoItem[]>
+  brandVideosStatus: Record<string, RequestStatus>
   /** Keyword search results for the search results page. */
   videoSearchResults: VideoItem[]
   videoSearchBrands: SearchBrand[]
@@ -129,6 +132,8 @@ const initialState: CatalogueState = {
   businessVideos: [],
   businessVideosStatus: 'idle',
   businessVideosError: null,
+  brandVideos: {},
+  brandVideosStatus: {},
   videoSearchResults: [],
   videoSearchBrands: [],
   videoSearchQuery: '',
@@ -328,6 +333,27 @@ export const fetchBusinessFeed = createAsyncThunk<VideoItem[], void, { rejectVal
     }
   },
 )
+
+/** The listings belonging to one brand (`customer/videos?brand_id=<id>`). */
+export const fetchBrandVideos = createAsyncThunk<
+  { brandId: string; items: VideoItem[] },
+  string,
+  { rejectValue: string }
+>('catalogue/fetchBrandVideos', async (brandId, { rejectWithValue, signal }) => {
+  const numericId = Number(brandId)
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    return { brandId, items: [] }
+  }
+  try {
+    const res = await fetchVideoFeed({ page: 1, per_page: 50, brand_id: numericId }, signal)
+    if (res.status === 'error' || !res.data) {
+      return rejectWithValue(res.message ?? 'Unable to load brand listings.')
+    }
+    return { brandId, items: res.data.items }
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Unable to load brand listings.'))
+  }
+})
 
 export interface VideoSearchPayload {
   query: string
@@ -533,6 +559,17 @@ const catalogueSlice = createSlice({
         state.businessVideosError = action.payload ?? 'Unable to load businesses.'
         state.businessVideos = []
       })
+      .addCase(fetchBrandVideos.pending, (state, action) => {
+        state.brandVideosStatus[action.meta.arg] = 'loading'
+      })
+      .addCase(fetchBrandVideos.fulfilled, (state, action) => {
+        state.brandVideosStatus[action.payload.brandId] = 'succeeded'
+        state.brandVideos[action.payload.brandId] = action.payload.items
+      })
+      .addCase(fetchBrandVideos.rejected, (state, action) => {
+        if (action.meta.aborted) return
+        state.brandVideosStatus[action.meta.arg] = 'failed'
+      })
       .addCase(fetchVideoDetail.pending, (state) => {
         state.videoDetailStatus = 'loading'
         state.videoDetailError = null
@@ -656,6 +693,10 @@ export const selectBrowseVideosTotal = (state: RootState) => state.catalogue.bro
 export const selectBusinessVideos = (state: RootState) => state.catalogue.businessVideos
 export const selectBusinessVideosStatus = (state: RootState) => state.catalogue.businessVideosStatus
 export const selectBusinessVideosError = (state: RootState) => state.catalogue.businessVideosError
+export const selectBrandVideos = (brandId: string) => (state: RootState) =>
+  state.catalogue.brandVideos[brandId] ?? []
+export const selectBrandVideosStatus = (brandId: string) => (state: RootState) =>
+  state.catalogue.brandVideosStatus[brandId] ?? 'idle'
 export const selectCategoryVideos = (state: RootState) => state.catalogue.categoryVideos
 export const selectCategoryVideosStatus = (state: RootState) => state.catalogue.categoryVideosStatus
 export const selectCategoryVideosError = (state: RootState) => state.catalogue.categoryVideosError

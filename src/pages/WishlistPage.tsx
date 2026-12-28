@@ -4,7 +4,13 @@ import { cn } from '@/lib/cn'
 import { useAddToBasket } from '@/hooks/useAddToBasket'
 import { useToggleWishlist } from '@/hooks/useToggleWishlist'
 import { useAppDispatch, useAppSelector } from '@/store'
+import {
+  loadFollowedBrands,
+  selectFollowedBrands,
+  toggleFollowBrand,
+} from '@/store/brandsSlice'
 import { removeSavedBusiness } from '@/store/savedBusinessesSlice'
+import type { BusinessSummary } from '@/types/catalogue'
 import {
   clearWishlistError,
   loadWishlist,
@@ -30,18 +36,44 @@ type ConfirmRemoval =
 
 export function WishlistPage() {
   const items = useAppSelector((state) => state.wishlist.items)
-  const businesses = useAppSelector((state) => state.savedBusinesses.items)
+  const localBusinesses = useAppSelector((state) => state.savedBusinesses.items)
+  const followedBrands = useAppSelector(selectFollowedBrands)
   const signedIn = useAppSelector((state) => state.auth.user !== null)
   const status = useAppSelector(selectWishlistStatus)
   const error = useAppSelector(selectWishlistError)
   const dispatch = useAppDispatch()
 
+  const businesses = useMemo<BusinessSummary[]>(() => {
+    if (!signedIn) return localBusinesses
+    const merged = new Map<string, BusinessSummary>()
+    for (const business of localBusinesses) merged.set(business.id, business)
+    for (const brand of followedBrands) {
+      const id = String(brand.brand_id)
+      const existing = merged.get(id)
+      merged.set(id, {
+        id,
+        name: brand.store_name || existing?.name || 'Business',
+        categoryLabel:
+          existing?.categoryLabel ||
+          `${brand.follower_count} ${brand.follower_count === 1 ? 'follower' : 'followers'}`,
+        location: existing?.location || brand.bio || 'Followed business',
+        logoUrl: brand.avatar_url || existing?.logoUrl || '',
+        listingCount: brand.video_count ?? existing?.listingCount ?? 0,
+      })
+    }
+    return Array.from(merged.values())
+  }, [signedIn, localBusinesses, followedBrands])
+
   // The Wishlist is shared with Shnoup and held server-side. Guests keep a
   // local one — the endpoint needs a bearer token.
   useEffect(() => {
     if (!signedIn) return
-    const promise = dispatch(loadWishlist())
-    return () => promise.abort()
+    const wishlistPromise = dispatch(loadWishlist())
+    const followedPromise = dispatch(loadFollowedBrands())
+    return () => {
+      wishlistPromise.abort()
+      followedPromise.abort()
+    }
   }, [dispatch, signedIn])
 
   // The slice is persisted, so a stale status or error could otherwise follow
@@ -237,7 +269,7 @@ export function WishlistPage() {
           </span>
           <h3 className="text-navy-800 text-[14px] font-bold">No saved businesses yet</h3>
           <p className="mt-1 text-[13px] text-slate-500">
-            Use &ldquo;Save&rdquo; on any business profile to keep it here.
+            Use &ldquo;Follow&rdquo; on any business profile to keep it here.
           </p>
           <Link
             to="/businesses"
@@ -254,11 +286,17 @@ export function WishlistPage() {
               className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3"
             >
               <Link to={`/business/${business.id}`} className="shrink-0">
-                <img
-                  src={business.logoUrl}
-                  alt=""
-                  className="ring-tile h-12 w-12 rounded-full bg-slate-100 object-cover ring-2"
-                />
+                {business.logoUrl ? (
+                  <img
+                    src={business.logoUrl}
+                    alt=""
+                    className="ring-tile h-12 w-12 rounded-full bg-slate-100 object-cover ring-2"
+                  />
+                ) : (
+                  <span className="ring-tile bg-tile text-accent-600 grid h-12 w-12 place-items-center rounded-full text-sm font-bold ring-2">
+                    {business.name.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
               </Link>
 
               <div className="min-w-0 flex-1">
@@ -278,15 +316,13 @@ export function WishlistPage() {
               </div>
 
               <div className="flex shrink-0 flex-col gap-1.5">
-                <a
-                  href="https://example.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Visit ${business.name}'s website`}
+                <Link
+                  to={`/business/${business.id}`}
+                  aria-label={`View ${business.name}'s profile`}
                   className="hover:border-accent-400 grid h-8 w-8 place-items-center rounded-full border border-slate-300 text-slate-500 transition"
                 >
                   <FaArrowUpRightFromSquare className="h-3 w-3" aria-hidden="true" />
-                </a>
+                </Link>
                 <button
                   type="button"
                   onClick={() =>
@@ -310,8 +346,17 @@ export function WishlistPage() {
           if (confirmRemoval?.type === 'item') {
             const entry = items.find((i) => i.id === confirmRemoval.id)
             if (entry) unsave(entry)
-          } else if (confirmRemoval?.type === 'business')
+          } else if (confirmRemoval?.type === 'business') {
             dispatch(removeSavedBusiness(confirmRemoval.id))
+            if (signedIn) {
+              void dispatch(
+                toggleFollowBrand({
+                  brandId: confirmRemoval.id,
+                  currentlyFollowed: true,
+                }),
+              )
+            }
+          }
         }}
         title={
           confirmRemoval?.type === 'business' ? 'Remove saved business?' : 'Remove saved item?'

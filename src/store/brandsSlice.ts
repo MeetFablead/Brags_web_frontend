@@ -1,13 +1,17 @@
 import type { Brand, BrandSeller, SellerOption } from '@/api/brands'
 import {
   brandsFrom,
+  fetchBrandById,
   fetchBrandSeller,
   fetchBrands,
+  fetchFollowedBrands,
   fetchPublicBrands,
   fetchSellersList,
+  followBrandApi,
   hasMoreBrands,
   isTruncatedBrandsPage,
   sellerOptionsFrom,
+  unfollowBrandApi,
 } from '@/api/brands'
 import { getApiErrorMessage } from '@/api/client'
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
@@ -26,6 +30,12 @@ interface BrandsState {
   /** Sellers behind brands, keyed by brand id, for the profile header. */
   sellers: Record<string, BrandSeller>
   sellerStatus: Record<string, Status>
+  /** Individual brand profiles keyed by brand id (from `customer/brands/{id}`). */
+  profiles: Record<string, Brand>
+  /** Followed brands from `customer/brands/followed`. */
+  followedBrands: Brand[]
+  followStatus: Record<string, Status>
+  followError: string | null
   /** The "Report a Seller" dropdown. */
   sellerOptions: SellerOption[]
   sellerOptionsStatus: Status
@@ -40,6 +50,10 @@ const initialState: BrandsState = {
   hasMore: false,
   sellers: {},
   sellerStatus: {},
+  profiles: {},
+  followedBrands: [],
+  followStatus: {},
+  followError: null,
   sellerOptions: [],
   sellerOptionsStatus: 'idle',
   sellerOptionsError: null,
@@ -109,6 +123,61 @@ export const loadBrandSeller = createAsyncThunk<
   }
 })
 
+export const loadBrandProfile = createAsyncThunk<
+  { brandId: string; brand: Brand },
+  string,
+  { rejectValue: string }
+>('brands/loadBrandProfile', async (brandId, { rejectWithValue, signal }) => {
+  try {
+    const res = await fetchBrandById(brandId, signal)
+    if (res?.status === 'error' || !res?.data) {
+      return rejectWithValue(res?.message ?? 'Unable to load brand profile.')
+    }
+    return { brandId, brand: res.data }
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Unable to load brand profile.'))
+  }
+})
+
+export const loadFollowedBrands = createAsyncThunk<Brand[], void, { rejectValue: string }>(
+  'brands/loadFollowedBrands',
+  async (_, { rejectWithValue, signal }) => {
+    try {
+      const res = await fetchFollowedBrands(signal)
+      if (res?.status === 'error') {
+        return rejectWithValue(res?.message ?? 'Unable to load followed businesses.')
+      }
+      return brandsFrom(res)
+    } catch (error) {
+      return rejectWithValue(getApiErrorMessage(error, 'Unable to load followed businesses.'))
+    }
+  },
+)
+
+export const toggleFollowBrand = createAsyncThunk<
+  { brandId: string; isFollowed: boolean; followerCount?: number },
+  { brandId: string; currentlyFollowed: boolean },
+  { rejectValue: string }
+>('brands/toggleFollowBrand', async ({ brandId, currentlyFollowed }, { rejectWithValue }) => {
+  try {
+    const res = currentlyFollowed
+      ? await unfollowBrandApi(brandId)
+      : await followBrandApi(brandId)
+    if (res?.status === 'error') {
+      return rejectWithValue(res.message ?? 'Could not update follow status. Please try again.')
+    }
+    return {
+      brandId,
+      isFollowed: res.data?.is_followed ?? !currentlyFollowed,
+      followerCount: res.data?.follower_count,
+    }
+  } catch (error) {
+    return rejectWithValue(
+      getApiErrorMessage(error, 'Could not update follow status. Please try again.'),
+    )
+  }
+})
+
 /** Options for the report dropdown. Requires a signed-in customer. */
 export const loadSellerOptions = createAsyncThunk<SellerOption[], void, { rejectValue: string }>(
   'brands/loadSellerOptions',
@@ -128,7 +197,11 @@ export const loadSellerOptions = createAsyncThunk<SellerOption[], void, { reject
 const brandsSlice = createSlice({
   name: 'brands',
   initialState,
-  reducers: {},
+  reducers: {
+    clearFollowError(state) {
+      state.followError = null
+    },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(loadBrands.pending, (state) => {
@@ -178,9 +251,57 @@ const brandsSlice = createSlice({
         state.sellerOptionsStatus = 'failed'
         state.sellerOptionsError = action.payload ?? 'Unable to load sellers.'
       })
+      .addCase(loadBrandProfile.fulfilled, (state, action) => {
+        state.profiles[action.payload.brandId] = action.payload.brand
+      })
+      .addCase(loadFollowedBrands.fulfilled, (state, action) => {
+        state.followedBrands = action.payload
+      })
+      .addCase(toggleFollowBrand.pending, (state, action) => {
+        state.followStatus[action.meta.arg.brandId] = 'loading'
+        state.followError = null
+      })
+      .addCase(toggleFollowBrand.fulfilled, (state, action) => {
+        const { brandId, isFollowed, followerCount } = action.payload
+        state.followStatus[brandId] = 'succeeded'
+
+        const updateCount = (current: number | undefined) =>
+          followerCount ?? Math.max(0, (current ?? 0) + (isFollowed ? 1 : -1))
+
+        const item = state.items.find((b) => String(b.brand_id) === brandId)
+        if (item) {
+          item.is_followed = isFollowed
+          item.follower_count = updateCount(item.follower_count)
+        }
+        if (state.profiles[brandId]) {
+          state.profiles[brandId].is_followed = isFollowed
+          state.profiles[brandId].follower_count = updateCount(
+            state.profiles[brandId].follower_count,
+          )
+        }
+        if (state.sellers[brandId]) {
+          state.sellers[brandId].follower_count = updateCount(
+            state.sellers[brandId].follower_count,
+          )
+        }
+        if (!isFollowed) {
+          state.followedBrands = state.followedBrands.filter((b) => String(b.brand_id) !== brandId)
+        } else {
+          const sourceBrand = state.profiles[brandId] ?? item
+          if (sourceBrand && !state.followedBrands.some((b) => String(b.brand_id) === brandId)) {
+            state.followedBrands.unshift({ ...sourceBrand, is_followed: true })
+          }
+        }
+      })
+      .addCase(toggleFollowBrand.rejected, (state, action) => {
+        state.followStatus[action.meta.arg.brandId] = 'failed'
+        state.followError =
+          action.payload ?? 'Could not update follow status. Please try again.'
+      })
   },
 })
 
+export const { clearFollowError } = brandsSlice.actions
 export default brandsSlice.reducer
 
 export const selectBrands = (state: RootState) => state.brands.items
@@ -193,3 +314,11 @@ export const selectSellerOptionsStatus = (state: RootState) => state.brands.sell
 export const selectSellerOptionsError = (state: RootState) => state.brands.sellerOptionsError
 export const selectBrandSeller = (brandId: string) => (state: RootState) =>
   state.brands.sellers[brandId]
+export const selectBrandSellerStatus = (brandId: string) => (state: RootState) =>
+  state.brands.sellerStatus[brandId] ?? 'idle'
+export const selectBrandProfile = (brandId: string) => (state: RootState) =>
+  state.brands.profiles[brandId]
+export const selectFollowedBrands = (state: RootState) => state.brands.followedBrands
+export const selectFollowBusy = (brandId: string) => (state: RootState) =>
+  state.brands.followStatus[brandId] === 'loading'
+export const selectFollowError = (state: RootState) => state.brands.followError

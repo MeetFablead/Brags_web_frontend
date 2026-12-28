@@ -120,9 +120,13 @@ export interface VideoItem {
   child_category_name: string
   age_restriction: string
   destination_link: string
+  website_url?: string
   whatsapp_number: string
   whatsapp_url: string
   has_whatsapp: boolean
+  phone?: string
+  phone_number?: string
+  telephone?: string
   video_attachment_id: number | null
   video_url: string
   thumbnail_attachment_id: number | null
@@ -207,6 +211,10 @@ export interface VideoFeedParams {
   category_id?: number
   /** Subcategory id. Ignored by the API if unsupported. */
   child_category_id?: number
+  /** Brand id filter supported by `customer/videos`. */
+  brand_id?: number
+  /** Seller id filter. */
+  seller_id?: number
 }
 
 /** The shared discovery feed: published listings, videos and web cards. */

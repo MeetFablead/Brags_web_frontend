@@ -4,6 +4,7 @@ import type {
   GalleryItem,
   Listing,
   ListingDetail,
+  ListingSource,
   PriceMode,
 } from '@/types/catalogue'
 
@@ -34,6 +35,44 @@ function parsePrice(raw: string): { price?: number; priceMode: PriceMode; curren
     price: amount,
     priceMode: /^from\b/i.test(text) ? 'from' : 'fixed',
     currency,
+  }
+}
+
+export interface FormattedPrice {
+  label: string
+  isEnquire: boolean
+}
+
+/**
+ * Formats a listing's price field for cards and detail pages.
+ * Displays "Enquire" in the price slot when a registered listing has no price.
+ */
+export function formatListingPrice(
+  listing: Pick<Listing, 'price' | 'priceMode' | 'currency'> & { source?: ListingSource },
+  options: { compactDecimals?: boolean } = {},
+): FormattedPrice {
+  const { price, priceMode, currency, source } = listing
+  const hasPrice = price !== undefined && price > 0 && priceMode !== 'hidden'
+
+  if (source === 'web-card' && !hasPrice) {
+    return { label: '', isEnquire: false }
+  }
+  if (priceMode === 'on-application') {
+    return { label: 'Price on application', isEnquire: false }
+  }
+  if (!hasPrice) {
+    return { label: 'Enquire', isEnquire: true }
+  }
+
+  const formatted = new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: options.compactDecimals && Number.isInteger(price) ? 0 : 2,
+  }).format(price)
+
+  return {
+    label: priceMode === 'from' ? `From ${formatted}` : formatted,
+    isEnquire: false,
   }
 }
 
@@ -296,6 +335,9 @@ export function videoToListingDetail(item: VideoItem): ListingDetail {
     assurances: [],
     cta: item.is_web_card ? 'website' : 'shop',
     externalUrl: item.destination_link,
+    phone: (item.phone || item.phone_number || item.telephone)?.trim() || undefined,
+    whatsappUrl: item.has_whatsapp ? item.whatsapp_url?.trim() || undefined : undefined,
+    reviewsUrl: item.product_reviews_link?.trim() || undefined,
     description: item.description || item.caption || '',
     categoryLabel: categoryLabel(item),
     // The API supplies a code but no discount percentage, so the badge shows a

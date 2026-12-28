@@ -1,6 +1,7 @@
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { VideoPreviewModal } from '@/components/modals/VideoPreviewModal'
 import { cn } from '@/lib/cn'
+import { formatListingPrice } from '@/lib/videoListing'
 import { useAppSelector } from '@/store'
 import { useAddToBasket } from '@/hooks/useAddToBasket'
 import { useToggleWishlist } from '@/hooks/useToggleWishlist'
@@ -14,22 +15,6 @@ const CTA_LABEL: Record<CallToAction, string> = {
   book: 'Book Now',
   enquire: 'Enquire Now',
   website: 'View Website',
-}
-
-function formatPrice(listing: Listing) {
-  const { price, priceMode, currency, subLabel } = listing
-
-  if (priceMode === 'on-application') return 'Price on application'
-  if (priceMode === 'hidden') return subLabel ?? ''
-  if (price === undefined || price <= 0) return subLabel ?? ''
-
-  const formatted = new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: Number.isInteger(price) ? 0 : 2,
-  }).format(price)
-
-  return priceMode === 'from' ? `From ${formatted}` : formatted
 }
 
 interface ListingCardProps {
@@ -58,7 +43,7 @@ export function ListingCard({ listing, className, showShnouponBadge = false }: L
 
   const isWebCard = listing.source === 'web-card'
   const listingUrl = !isWebCard ? `/listing/${listing.id}` : null
-  const priceLabel = formatPrice(listing)
+  const priceInfo = formatListingPrice(listing, { compactDecimals: true })
 
   // Every call to action but "shop" hands the consumer to the business's own
   // site (brief §06), so it needs a real destination. Without one the card
@@ -200,18 +185,22 @@ export function ListingCard({ listing, className, showShnouponBadge = false }: L
           )}
         </div>
 
-        {/* Body
-          Registered listings lead with the price; web cards have none, so they
-          lead with the title and show their sub-label underneath instead. */}
-        <div className="flex flex-1 flex-col gap-0.5 px-3 pt-2.5 pb-3">
+        {/* Body: Title -> Business/Brand -> Price ("Enquire" when omitted) -> Action */}
+        <div className="flex flex-1 flex-col gap-1 px-3 pt-2.5 pb-3">
           <div className="flex items-start justify-between gap-2">
-            {isWebCard ? (
-              <h3 className="line-clamp-2 text-[13px] leading-snug font-bold text-slate-900">
-                {listing.title}
-              </h3>
-            ) : (
-              <p className="text-base leading-tight font-bold text-slate-900">{priceLabel}</p>
-            )}
+            <h3 className="line-clamp-2 text-[14px] leading-snug font-bold text-slate-900">
+              {isWebCard ? (
+                listing.title
+              ) : (
+                <Link
+                  to={`/listing/${listing.id}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="hover:underline"
+                >
+                  {listing.title}
+                </Link>
+              )}
+            </h3>
 
             <button
               type="button"
@@ -239,104 +228,105 @@ export function ListingCard({ listing, className, showShnouponBadge = false }: L
             </button>
           </div>
 
-          {isWebCard ? (
-            <p className="text-[12px] text-slate-600">{priceLabel}</p>
-          ) : (
-            <h3 className="line-clamp-2 text-[13px] leading-snug font-semibold text-slate-800">
-              {/* Registered listings open their listing page; web cards go
-                straight to the external site via their call to action. */}
-              <Link
-                to={`/listing/${listing.id}`}
-                onClick={(e) => e.stopPropagation()}
-                className="hover:underline"
-              >
-                {listing.title}
-              </Link>
-            </h3>
-          )}
-
           {/* The publisher, which opens their profile. A web card has no seller
               behind it: the API repeats the product title in `brand_name`, so
               printing it here would show the heading twice. The source site is
               shown instead — the one fact an external result actually adds. */}
           {isWebCard ? (
             (listing.sourceDomain ?? listing.subLabel) && (
-              <p className="flex items-center gap-1 text-[11px] text-slate-500">
-                <ExternalLink className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+              <p className="flex items-center gap-1 text-[12px] text-slate-500">
+                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span className="line-clamp-1">{listing.sourceDomain ?? listing.subLabel}</span>
               </p>
             )
           ) : listing.businessId ? (
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[12px] text-slate-500">
               <Link
                 to={`/business/${listing.businessId}`}
                 onClick={(e) => e.stopPropagation()}
-                className="hover:text-accent-600 font-medium hover:underline"
+                className="hover:text-accent-600 line-clamp-1 font-medium hover:underline"
               >
                 {listing.businessName}
               </Link>
             </p>
           ) : (
-            <p className="text-[11px] text-slate-500">{listing.businessName}</p>
+            <p className="line-clamp-1 text-[12px] font-medium text-slate-500">
+              {listing.businessName}
+            </p>
+          )}
+
+          {priceInfo.label && (
+            <p
+              className={cn(
+                'leading-tight',
+                priceInfo.isEnquire || listing.priceMode === 'on-application'
+                  ? 'text-[12px] font-medium text-slate-500'
+                  : 'text-[14px] font-extrabold text-slate-900',
+              )}
+            >
+              {priceInfo.label}
+            </p>
           )}
 
           {/* A listing is held in the Basket once, so once it is there the
             button offers the Basket rather than adding it again. */}
-          {listing.cta === 'shop' && inBasket ? (
-            <Link
-              to="/basket"
-              onClick={(e) => e.stopPropagation()}
-              className="bg-tile text-navy-800 hover:bg-tile/70 mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition"
-            >
-              <Check className="h-3 w-3" aria-hidden="true" />
-              Already in Basket
-            </Link>
-          ) : externalUrl ? (
-            /*
-             * A real anchor, not a button: the consumer can middle-click or
-             * copy the destination, and it is obvious where it leads.
-             */
-            <a
-              href={externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className={cn(
-                'mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-slate-900 transition',
-                isWebCard ? 'bg-website hover:bg-website-hover' : 'bg-basket hover:bg-basket-hover',
-              )}
-            >
-              {CTA_LABEL[listing.cta]}
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
-          ) : listing.cta === 'shop' ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                if (!add(listing)) setGate('add items to your Basket')
-              }}
-              disabled={adding}
-              aria-busy={adding}
-              className={cn(
-                'mt-2.5 w-full rounded-full px-3 py-1.5 text-[11px] font-semibold text-slate-900 transition disabled:cursor-default disabled:opacity-70',
-                'bg-basket hover:bg-basket-hover',
-              )}
-            >
-              {adding ? 'Adding...' : CTA_LABEL[listing.cta]}
-            </button>
-          ) : (
-            /*
-             * No destination came back for this card, so the action is shown
-             * as unavailable rather than as a button that does nothing.
-             */
-            <span
-              className="mt-2.5 flex w-full cursor-not-allowed items-center justify-center rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-400"
-              title="This listing has no website link"
-            >
-              Link unavailable
-            </span>
-          )}
+          <div className="mt-auto pt-2">
+            {listing.cta === 'shop' && inBasket ? (
+              <Link
+                to="/basket"
+                onClick={(e) => e.stopPropagation()}
+                className="bg-tile text-navy-800 hover:bg-tile/70 flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition"
+              >
+                <Check className="h-3 w-3" aria-hidden="true" />
+                Already in Basket
+              </Link>
+            ) : externalUrl ? (
+              /*
+               * A real anchor, not a button: the consumer can middle-click or
+               * copy the destination, and it is obvious where it leads.
+               */
+              <a
+                href={externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className={cn(
+                  'flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-slate-900 transition',
+                  isWebCard ? 'bg-website hover:bg-website-hover' : 'bg-basket hover:bg-basket-hover',
+                )}
+              >
+                {CTA_LABEL[listing.cta]}
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            ) : listing.cta === 'shop' ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (!add(listing)) setGate('add items to your Basket')
+                }}
+                disabled={adding}
+                aria-busy={adding}
+                className={cn(
+                  'w-full rounded-full px-3 py-1.5 text-[11px] font-semibold text-slate-900 transition disabled:cursor-default disabled:opacity-70',
+                  'bg-basket hover:bg-basket-hover',
+                )}
+              >
+                {adding ? 'Adding...' : CTA_LABEL[listing.cta]}
+              </button>
+            ) : (
+              /*
+               * No destination came back for this card, so the action is shown
+               * as unavailable rather than as a button that does nothing.
+               */
+              <span
+                className="flex w-full cursor-not-allowed items-center justify-center rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-400"
+                title="This listing has no website link"
+              >
+                Link unavailable
+              </span>
+            )}
+          </div>
         </div>
       </article>
 
