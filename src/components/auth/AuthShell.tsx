@@ -1,12 +1,7 @@
 import bragsLogo from '@/assets/brags-logo.png'
 import { PageHeader, type Crumb } from '@/components/layout/PageHeader'
 import { useAppDispatch, useAppSelector } from '@/store'
-import {
-  loginWithApple,
-  loginWithGoogle,
-  selectAuthError,
-  selectAuthStatus,
-} from '@/store/authSlice'
+import { loginWithApple, loginWithGoogle, selectAuthStatus } from '@/store/authSlice'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -93,7 +88,6 @@ export function SocialSignIn() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const authStatus = useAppSelector(selectAuthStatus)
-  const authError = useAppSelector(selectAuthError)
   const [localError, setLocalError] = useState('')
   const isLoading = authStatus === 'loading'
 
@@ -209,16 +203,25 @@ export function SocialSignIn() {
     }
   }
 
-  const displayError = localError || authError
-
+  // ⚠ Only `localError` is shown here, never `authError`.
+  //
+  // `authError` is the shared auth slice's error, set by *any* failed sign-in
+  // — including the email/password form above these buttons. Both the Login
+  // and Register pages already render it at the top of their form, so
+  // including it here printed every server-side failure twice on one screen:
+  // once over the form and again over "Continue with Google".
+  //
+  // `localError` is the opposite: problems only this component can detect
+  // (Google not configured, Apple's popup failing), which no page-level banner
+  // would ever show. Those belong next to the buttons that caused them.
   return (
     <div className="space-y-2.5">
-      {displayError && (
+      {localError && (
         <p
           role="alert"
           className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700"
         >
-          {displayError}
+          {localError}
         </p>
       )}
 
