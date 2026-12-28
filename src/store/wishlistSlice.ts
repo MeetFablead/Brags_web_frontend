@@ -1,8 +1,10 @@
+import { fetchVideoById, type VideoItem } from '@/api/catalogue'
 import { getApiErrorMessage } from '@/api/client'
 import {
   addWishlistItem,
   fetchWishlist,
   removeWishlistItem,
+  wishlistRowToVideoItem,
   type WishlistApiItem,
   type WishlistItemResult,
 } from '@/api/wishlist'
@@ -10,6 +12,7 @@ import { videoToListing } from '@/lib/videoListing'
 import type { RootState } from '@/store'
 import type { Listing } from '@/types/catalogue'
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import axios from 'axios'
 
 type RequestStatus = 'idle' | 'loading' | 'succeeded' | 'failed'
 
@@ -32,12 +35,79 @@ const initialState: WishlistState = {
 }
 
 /**
- * A saved item is a full feed record, so the existing listing mapper is reused.
- * Records without a usable id are skipped rather than rendered blank, in case
- * the server's shape differs from the Basket's.
+ * A saved item is *not* reliably a full feed record — see `WishlistApiItem` —
+ * so each row is flattened to the feed shape first. Rows with no id at all are
+ * dropped rather than rendered blank, since nothing could address them.
  */
-function toListings(items: WishlistApiItem[]): Listing[] {
-  return items.filter((item) => item?.id !== undefined && item.id !== null).map(videoToListing)
+function toVideoItems(rows: WishlistApiItem[]): VideoItem[] {
+  return rows
+    .map((row) => (row ? wishlistRowToVideoItem(row) : undefined))
+    .filter((item): item is VideoItem => item !== undefined)
+}
+
+/** How many lean rows to re-fetch in one pass, so a long list cannot stampede. */
+const HYDRATE_LIMIT = 24
+
+/**
+ * Whether an already-mapped saved row is unusable on screen.
+ *
+ * Matches what the user actually sees: `'Untitled listing'` is the mapper's
+ * own fallback for a record with no `title` and no `caption`, and
+ * `imageIsPlaceholder` is already true for a missing or undecodable still.
+ * Only rows with a numeric listing id can be repaired — a fixture id addresses
+ * nothing on the server.
+ */
+function isBrokenListing(listing: Listing): boolean {
+  const videoId = Number(listing.id)
+  if (!Number.isInteger(videoId) || videoId <= 0) return false
+  return !listing.title.trim() || listing.title === 'Untitled listing' || !listing.businessName
+}
+
+/**
+ * Whether a row carries enough to render a recognisable card.
+ *
+ * A saved item with no name and no picture is the symptom this guards against:
+ * it renders as "Untitled listing" over an empty tile. Both are checked
+ * because the endpoint can send one without the other.
+ */
+function needsHydration(item: VideoItem): boolean {
+  const hasName = Boolean(item.title?.trim() || item.caption?.trim())
+  const hasImage = Boolean(item.thumbnail_url?.trim() || item.images?.length)
+  return !hasName || !hasImage
+}
+
+/**
+ * Fills in rows the wishlist returned without display fields by re-reading the
+ * listing itself.
+ *
+ * One request per lean row, and only for lean rows: when the endpoint returns
+ * complete records this costs nothing. Failures are swallowed on purpose — a
+ * listing that has since been deleted should still show as a saved row the
+ * consumer can remove, not break the whole page.
+ */
+async function hydrate(items: VideoItem[], signal?: AbortSignal): Promise<VideoItem[]> {
+  const lean = items.filter(needsHydration).slice(0, HYDRATE_LIMIT)
+  if (lean.length === 0) return items
+
+  const results = await Promise.allSettled(
+    lean.map(async (item) => {
+      const res = await fetchVideoById(item.id, signal)
+      return res.status === 'error' ? undefined : res.data
+    }),
+  )
+
+  const byId = new Map<number, VideoItem>()
+  results.forEach((result) => {
+    if (result.status !== 'fulfilled' || !result.value?.id) return
+    byId.set(Number(result.value.id), result.value)
+  })
+
+  // The fetched record wins, but the row's own fields stay underneath so any
+  // wishlist-only field the detail endpoint does not return is preserved.
+  return items.map((item) => {
+    const full = byId.get(item.id)
+    return full ? { ...item, ...full, id: item.id } : item
+  })
 }
 
 export const loadWishlist = createAsyncThunk<Listing[], void, { rejectValue: string }>(
@@ -48,10 +118,58 @@ export const loadWishlist = createAsyncThunk<Listing[], void, { rejectValue: str
       if (res.status === 'error') {
         return rejectWithValue(res.message ?? 'Unable to load your Wishlist.')
       }
-      return toListings(res.data ?? [])
+      const items = await hydrate(toVideoItems(res.data ?? []), signal)
+      return items.map(videoToListing)
     } catch (error) {
       return rejectWithValue(getApiErrorMessage(error, 'Unable to load your Wishlist.'))
     }
+  },
+)
+
+/**
+ * Re-reads saved rows that are missing their display fields.
+ *
+ * ⚠ This exists because the Wishlist slice is in the redux-persist whitelist.
+ * A row saved by an earlier session — or by an earlier build, before the feed
+ * mappers were hardened — is rehydrated from `localStorage` on every visit and
+ * is never touched by {@link loadWishlist}, which only runs for a signed-in
+ * user. So a guest could stare at "Untitled listing" over a blank tile for
+ * ever, with no request in flight to explain it. Repair reads the real listing
+ * by id and replaces the stored copy.
+ *
+ * A row whose listing no longer exists is dropped: it cannot be opened, and
+ * keeping it would mean repairing it again on every single visit.
+ */
+export const repairWishlistItems = createAsyncThunk<Listing[] | null, void, { state: RootState }>(
+  'wishlist/repairWishlistItems',
+  async (_, { getState, signal }) => {
+    const items = getState().wishlist.items
+    const broken = items.filter(isBrokenListing).slice(0, HYDRATE_LIMIT)
+    if (broken.length === 0) return null
+
+    const repaired = new Map<string, Listing | null>()
+    await Promise.all(
+      broken.map(async (listing) => {
+        try {
+          const res = await fetchVideoById(Number(listing.id), signal)
+          if (res.status === 'error' || !res.data?.id) {
+            // The server answered and has no such listing: drop the row.
+            repaired.set(listing.id, null)
+            return
+          }
+          repaired.set(listing.id, videoToListing(res.data))
+        } catch {
+          // A network failure is not proof the listing is gone, so the row is
+          // left exactly as it is and retried on the next visit.
+        }
+      }),
+    )
+
+    if (repaired.size === 0) return null
+
+    return items
+      .map((listing) => (repaired.has(listing.id) ? repaired.get(listing.id)! : listing))
+      .filter((listing): listing is Listing => listing !== null)
   },
 )
 
@@ -106,6 +224,12 @@ export const unsaveFromWishlist = createAsyncThunk<
     }
     return { listing, removed: res.data }
   } catch (error) {
+    // A 404 means the server has no such saved item, so the request did what
+    // the consumer asked even though it failed: report success, or the row
+    // stays on screen and can never be removed.
+    if (axios.isAxiosError(error) && error.response?.status === 404) {
+      return { listing, removed: undefined }
+    }
     return rejectWithValue(getApiErrorMessage(error, 'Unable to remove this item.'))
   }
 })
@@ -144,6 +268,11 @@ const wishlistSlice = createSlice({
         state.status = 'failed'
         state.error = action.payload ?? 'Unable to load your Wishlist.'
         // Saved items are left in place so nothing is lost on a failure.
+      })
+      .addCase(repairWishlistItems.fulfilled, (state, action) => {
+        // `null` means there was nothing to repair, which must not clear the
+        // list. Only a real replacement array is written back.
+        if (action.payload) state.items = action.payload
       })
       .addCase(saveToWishlist.pending, (state, action) => {
         state.savingId = action.meta.arg.id

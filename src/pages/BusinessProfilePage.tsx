@@ -12,7 +12,7 @@ import type { VideoItem } from '@/api/catalogue'
 import { isGenericBrandName, sellerDisplayName } from '@/api/brands'
 import { cn } from '@/lib/cn'
 import { feedToShnouponEntries } from '@/lib/shnouponEntries'
-import { PLACEHOLDER_IMAGE, videoToListing } from '@/lib/videoListing'
+import { PLACEHOLDER_IMAGE, listingHref, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
   clearFollowError,
@@ -560,7 +560,7 @@ export function BusinessProfilePage() {
               {mediaListings.map((listing) => (
                 <li key={listing.id}>
                   <Link
-                    to={`/listing/${listing.id}`}
+                    to={listingHref(listing)}
                     className="relative block aspect-square overflow-hidden rounded-xl bg-slate-100"
                   >
                     {listing.posterVideoUrl ? (

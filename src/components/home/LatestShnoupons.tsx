@@ -3,7 +3,12 @@ import { SectionHeading } from '@/components/home/SectionHeading'
 import { feedToShnouponEntries } from '@/lib/shnouponEntries'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
-import { selectVideos, selectVideosStatus } from '@/store/catalogueSlice'
+import {
+  fetchShnouponFeed,
+  selectShnouponVideos,
+  selectShnouponVideosStatus,
+} from '@/store/catalogueSlice'
+import { selectLocationQuery } from '@/store/locationSlice'
 import { selectHomepageContent } from '@/store/cmsSlice'
 import { loadCoupons, selectCoupons } from '@/store/couponsSlice'
 import { useEffect, useMemo } from 'react'
@@ -24,10 +29,23 @@ const MAX_CARDS = 4
 export function LatestShnoupons() {
   const dispatch = useAppDispatch()
   const signedIn = useAppSelector(selectIsAuthenticated)
-  const videos = useAppSelector(selectVideos)
-  const videosStatus = useAppSelector(selectVideosStatus)
+  const videos = useAppSelector(selectShnouponVideos)
+  const videosStatus = useAppSelector(selectShnouponVideosStatus)
+  const locationQuery = useAppSelector(selectLocationQuery)
+  const locationKey = JSON.stringify(locationQuery)
   const coupons = useAppSelector(selectCoupons)
-  const heading = useAppSelector(selectHomepageContent)?.sections?.section_headings?.latest_shnoupons
+  const heading =
+    useAppSelector(selectHomepageContent)?.sections?.section_headings?.latest_shnoupons
+
+  /*
+   * Its own query (`shnoupons_only=1`), not a sieve over the shared feed: a
+   * page of the newest listings rarely contains four that carry a code, so the
+   * row used to come back empty while plenty of offers existed.
+   */
+  useEffect(() => {
+    const promise = dispatch(fetchShnouponFeed(JSON.parse(locationKey)))
+    return () => promise.abort()
+  }, [dispatch, locationKey])
 
   useEffect(() => {
     if (!signedIn) return

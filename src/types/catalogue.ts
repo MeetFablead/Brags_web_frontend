@@ -34,6 +34,12 @@ export interface Listing {
   currency: string
   imageUrl: string
   /**
+   * Every usable still for the item, `imageUrl` first. The card swipes through
+   * these and shows a "2/40" counter; with one entry it renders a plain image,
+   * so a feed that sends a single thumbnail costs nothing extra.
+   */
+  imageUrls?: string[]
+  /**
    * Set only when the item has no usable still image: the card draws its first
    * frame from this video instead of showing the grey placeholder.
    */

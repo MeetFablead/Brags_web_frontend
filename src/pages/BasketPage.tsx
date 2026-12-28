@@ -3,6 +3,7 @@ import { ItemCoupons } from '@/components/catalogue/ItemCoupons'
 import { loadCoupons } from '@/store/couponsSlice'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ConfirmDialog } from '@/components/modals/ConfirmDialog'
+import { listingHref } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectSiteConfig } from '@/store/cmsSlice'
 import {
@@ -247,7 +248,7 @@ export function BasketPage() {
                   key={listing.id}
                   className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-3"
                 >
-                  <Link to={`/listing/${listing.id}`} className="shrink-0">
+                  <Link to={listingHref(listing)} className="shrink-0">
                     <img
                       src={listing.imageUrl}
                       alt=""
@@ -257,7 +258,7 @@ export function BasketPage() {
 
                   <div className="min-w-0 flex-1">
                     <Link
-                      to={`/listing/${listing.id}`}
+                      to={listingHref(listing)}
                       className="hover:text-accent-600 text-[14px] font-bold text-slate-900"
                     >
                       {listing.title}

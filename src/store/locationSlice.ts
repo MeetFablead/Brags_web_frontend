@@ -34,7 +34,12 @@ interface LocationState {
 }
 
 const initialState: LocationState = {
-  selectedLocation: 'UK-Wide',
+  /*
+   * Worldwide on a first visit, so nothing is hidden before the visitor has
+   * expressed a preference. Narrowing by default made an empty area look like
+   * an empty catalogue; they can still scope down to UK-Wide or a place.
+   */
+  selectedLocation: 'Worldwide',
   resolved: null,
   status: 'idle',
   error: null,
@@ -110,7 +115,7 @@ const locationSlice = createSlice({
   initialState,
   reducers: {
     setSelectedLocation(state, action: { payload: string }) {
-      state.selectedLocation = action.payload.trim() || 'UK-Wide'
+      state.selectedLocation = action.payload.trim() || 'Worldwide'
     },
     clearLocationError(state) {
       state.error = null
@@ -173,7 +178,13 @@ const locationSlice = createSlice({
           state.radiusMiles = null
       })
       .addCase(loadPopularLocations.rejected, (state, action) => {
-        if (action.meta.aborted) return
+        // An aborted request is not a failure, but the status must not be left
+        // on `loading`: the picker only fetches while it reads `idle`, so a
+        // wedged `loading` means the chips never arrive and never retry.
+        if (action.meta.aborted) {
+          state.popularStatus = 'idle'
+          return
+        }
         state.popularStatus = 'failed'
         state.popularError = action.payload ?? 'Could not load locations.'
         // The radius defaults are left in place: losing the towns is
@@ -200,6 +211,54 @@ export function isBroadLocation(location: string): boolean {
 }
 
 export const selectResolvedLocation = (state: RootState) => state.location.resolved
+
+/**
+ * The filter parameters every location-aware query sends.
+ *
+ * One selector so the home sections, search and the hub pages cannot drift
+ * apart. Each field is omitted rather than sent empty, because the API treats
+ * a present-but-blank parameter as a filter that matches nothing:
+ *
+ * - `location` is dropped for Worldwide, which *is* "no filter".
+ * - `lat`/`lng` only appear once a postcode has been resolved to a centre;
+ *   without them `radius_miles` has nothing to measure from.
+ * - `radius_miles` only applies to a real place. UK-Wide and Worldwide are
+ *   scopes, not points, so a distance from them means nothing.
+ */
+export interface LocationQuery {
+  location?: string
+  lat?: number
+  lng?: number
+  radius_miles?: number
+}
+
+export function buildLocationQuery(
+  selectedLocation: string,
+  resolved: ResolvedLocation | null,
+  radiusMiles: number | null,
+): LocationQuery {
+  const scope = selectedLocation.trim()
+  const query: LocationQuery = {}
+
+  if (scope && scope.toLowerCase() !== 'worldwide') query.location = scope
+
+  const bounded = !isBroadLocation(scope)
+  if (bounded && typeof resolved?.lat === 'number' && typeof resolved?.lng === 'number') {
+    query.lat = resolved.lat
+    query.lng = resolved.lng
+  }
+
+  if (bounded && radiusMiles !== null) query.radius_miles = radiusMiles
+
+  return query
+}
+
+export const selectLocationQuery = (state: RootState): LocationQuery =>
+  buildLocationQuery(
+    state.location.selectedLocation,
+    state.location.resolved,
+    state.location.radiusMiles,
+  )
 export const selectLocationStatus = (state: RootState) => state.location.status
 export const selectLocationError = (state: RootState) => state.location.error
 export const selectLocating = (state: RootState) => state.location.locating

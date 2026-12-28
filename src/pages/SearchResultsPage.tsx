@@ -12,7 +12,7 @@ import { videoToListing } from '@/lib/videoListing'
 import type { Listing } from '@/types/catalogue'
 import { toApiSort } from '@/api/catalogue'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { selectRadiusUnit, selectSearchRadius } from '@/store/locationSlice'
+import { selectLocationQuery, selectRadiusUnit, selectSearchRadius } from '@/store/locationSlice'
 import {
   runAiSearch,
   runAiWebSearch,
@@ -92,9 +92,17 @@ export function SearchResultsPage() {
   const radiusMiles = useAppSelector(selectSearchRadius)
   const radiusUnit = useAppSelector(selectRadiusUnit)
 
-  // A distance is only meaningful around a place: UK-wide and worldwide
-  // searches are not bounded by one.
-  const radiusApplies = location !== 'UK-Wide' && location !== 'Worldwide'
+  /*
+   * The same filter the home rows and the hub pages send. Built by the store
+   * so search cannot drift from them: it applies the "omit, never send empty"
+   * rules in one place, including dropping `location` for Worldwide and
+   * `radius_miles` for a scope that has no centre.
+   */
+  const locationQuery = useAppSelector(selectLocationQuery)
+  const locationKey = JSON.stringify(locationQuery)
+
+  // Whether the chip should show a distance at all.
+  const radiusApplies = locationQuery.radius_miles !== undefined
 
   /**
    * The search request.
@@ -110,8 +118,7 @@ export function SearchResultsPage() {
     return {
       query: effectiveQuery,
       mode,
-      ...(location && location !== 'UK-Wide' ? { location } : {}),
-      ...(radiusApplies && radiusMiles !== null ? { radius_miles: radiusMiles } : {}),
+      ...(JSON.parse(locationKey) as Record<string, unknown>),
       filters: {
         ...(filters.category !== emptyFilters.category ? { category: filters.category } : {}),
         ...(min !== '' && Number.isFinite(Number(min)) ? { min_price: Number(min) } : {}),
@@ -132,7 +139,7 @@ export function SearchResultsPage() {
       // which is fetched alongside and merged in when it lands.
       include_ai_web: false,
     }
-  }, [query, mode, location, radiusApplies, radiusMiles, filters, sort])
+  }, [query, mode, locationKey, filters, sort])
 
   // The server rejects a request with no query, location or filters at all.
   useEffect(() => {
@@ -167,12 +174,11 @@ export function SearchResultsPage() {
     const promise = dispatch(
       searchVideoResults({
         q: query,
-        ...(location && location !== 'UK-Wide' ? { location } : {}),
-        ...(radiusApplies && radiusMiles !== null ? { radius_miles: radiusMiles } : {}),
+        ...(JSON.parse(locationKey) as Record<string, unknown>),
       }),
     )
     return () => promise.abort()
-  }, [dispatch, query, location, radiusApplies, radiusMiles])
+  }, [dispatch, query, locationKey])
 
   // Registered business content and AI-discovered web cards are kept apart so
   // the two stay visually distinguishable (brief §05).

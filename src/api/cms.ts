@@ -93,9 +93,11 @@ export interface HomepageContent {
   sections?: {
     hero_banner?: HeroContent
     section_headings?: {
+      explore_categories?: SectionHeadingConfig
       latest_shnoupons?: SectionHeadingConfig
       featured_discoveries?: SectionHeadingConfig
       local_businesses?: SectionHeadingConfig
+      recently_viewed?: SectionHeadingConfig
     }
     promo_banners?: {
       for_businesses?: PromoBannerItem & {
@@ -136,6 +138,20 @@ export interface HomepageContent {
     steps?: HowItWorksStep[]
   }
   our_story_banner?: OurStoryBannerContent
+  /**
+   * The Our Story page's own content (`app-config.our_story`): the family
+   * story and the four scanned photographs. Each photo field overrides the
+   * image bundled with the build, so the archive can be re-scanned without a
+   * deploy; the page falls back to the bundled copies when a field is absent.
+   */
+  our_story?: {
+    title?: string
+    story_paragraphs?: string[]
+    shopfront_photo_url?: string
+    grandad_ian_photo_url?: string
+    gran_wyn_photo_url?: string
+    shop_interior_photo_url?: string
+  }
   registration_prompt?: RegistrationPromptContent
   newsletter?: NewsletterContent
 }

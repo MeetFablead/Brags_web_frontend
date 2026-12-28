@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { filterAndSortListings } from '@/lib/filterListings'
 import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
+import { selectLocationQuery } from '@/store/locationSlice'
 import {
   fetchBrowseVideos,
   fetchCategories,
@@ -86,6 +87,9 @@ export function BrowsePage() {
   const recent = useAppSelector(selectRecentlyViewed)
   const recentStatus = useAppSelector(selectRecentlyViewedStatus)
   const recentError = useAppSelector(selectRecentlyViewedError)
+  /* The chosen place, sent so the page is filtered server-side. */
+  const locationQuery = useAppSelector(selectLocationQuery)
+  const locationKey = JSON.stringify(locationQuery)
 
   const category = useMemo(
     () => (needsCategory ? resolveCategory(categories, type) : undefined),
@@ -111,10 +115,11 @@ export function BrowsePage() {
         page: 1,
         per_page: BROWSE_PER_PAGE,
         ...(category ? { category_id: category.id } : {}),
+        ...JSON.parse(locationKey),
       }),
     )
     return () => promise.abort()
-  }, [dispatch, isRecent, needsCategory, category])
+  }, [dispatch, isRecent, needsCategory, category, locationKey])
 
   const listings = useMemo(
     // "See all" of a homepage or category row, so it leaves out the sellerless
@@ -146,6 +151,7 @@ export function BrowsePage() {
         page: 1,
         per_page: BROWSE_PER_PAGE,
         ...(category ? { category_id: category.id } : {}),
+        ...locationQuery,
       }),
     )
   }

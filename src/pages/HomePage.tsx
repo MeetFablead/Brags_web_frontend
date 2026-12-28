@@ -5,6 +5,7 @@ import { HeroBanner } from '@/components/home/HeroBanner'
 import { HowItWorks } from '@/components/home/HowItWorks'
 import { LatestShnoupons } from '@/components/home/LatestShnoupons'
 import { ListingSection } from '@/components/home/ListingSection'
+import { LocationScopeRow } from '@/components/home/LocationScopeRow'
 import { LocalBusinesses } from '@/components/home/LocalBusinesses'
 import { NewsletterStrip } from '@/components/home/NewsletterStrip'
 import { OurStoryBanner } from '@/components/home/OurStoryBanner'
@@ -13,17 +14,14 @@ import { RegistrationPrompt } from '@/components/home/RegistrationPrompt'
 import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
-import {
-  fetchHomepageContent,
-  selectHomepageContent,
-  selectHomepageStatus,
-} from '@/store/cmsSlice'
+import { fetchHomepageContent, selectHomepageContent, selectHomepageStatus } from '@/store/cmsSlice'
 import {
   fetchVideos,
   selectVideos,
   selectVideosError,
   selectVideosStatus,
 } from '@/store/catalogueSlice'
+import { selectLocationQuery } from '@/store/locationSlice'
 import {
   loadRecentlyViewed,
   selectRecentlyViewed,
@@ -54,8 +52,12 @@ export function HomePage() {
   const videos = useAppSelector(selectVideos)
   const homepage = useAppSelector(selectHomepageContent)
   const homepageStatus = useAppSelector(selectHomepageStatus)
+  // `failed` counts as ready: the CMS-driven banners fall back to their own
+  // defaults, so a failed fetch must not hide them for ever.
   const cmsReady = Boolean(homepage) || homepageStatus === 'failed'
-  const featuredHeading = homepage?.sections?.section_headings?.featured_discoveries
+  const headings = homepage?.sections?.section_headings
+  const featuredHeading = headings?.featured_discoveries
+  const recentHeading = headings?.recently_viewed
 
   useEffect(() => {
     dispatch(fetchHomepageContent())
@@ -66,12 +68,25 @@ export function HomePage() {
   const recentStatus = useAppSelector(selectRecentlyViewedStatus)
   const recentError = useAppSelector(selectRecentlyViewedError)
 
-  // The feed outlives this page, so it is only fetched when nothing is cached.
+  /*
+   * The location filter the three home sections share. Serialised for the
+   * dependency array: it is rebuilt on every render, so comparing the object
+   * itself would refetch the feed on each one.
+   */
+  const locationQuery = useAppSelector(selectLocationQuery)
+  const locationKey = JSON.stringify(locationQuery)
+
+  /*
+   * Refetched whenever the location changes, not only when the store is cold:
+   * the feed is filtered server-side, so a cached page belongs to whichever
+   * place was selected when it was fetched.
+   */
   useEffect(() => {
-    if (videosStatus === 'idle') {
-      void dispatch(fetchVideos({ page: 1, per_page: FEATURED_FETCH_SIZE }))
-    }
-  }, [dispatch, videosStatus])
+    const promise = dispatch(
+      fetchVideos({ page: 1, per_page: FEATURED_FETCH_SIZE, ...JSON.parse(locationKey) }),
+    )
+    return () => promise.abort()
+  }, [dispatch, locationKey])
 
   // Tracked per browser for guests and per account once signed in, so it is
   // refetched whenever the identity behind it could have changed.
@@ -91,6 +106,7 @@ export function HomePage() {
     <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-4 pt-2.5 pb-10 sm:gap-10">
       {/* Hero and tiles stay tightly grouped, as in the design */}
       <div className="flex flex-col gap-5">
+        <LocationScopeRow />
         <HeroBanner />
         <CategoryTiles />
       </div>
@@ -107,7 +123,7 @@ export function HomePage() {
           loading={videosStatus === 'loading'}
           error={videosError}
           onRetry={() => {
-            void dispatch(fetchVideos({ page: 1, per_page: FEATURED_FETCH_SIZE }))
+            void dispatch(fetchVideos({ page: 1, per_page: FEATURED_FETCH_SIZE, ...locationQuery }))
           }}
           emptyMessage="No discoveries to show just yet. Check back soon."
         />
@@ -119,20 +135,21 @@ export function HomePage() {
 
       {/* Hidden entirely until there is something to show — an empty row of
           "Recently viewed" on a first visit is just noise. */}
-      {(recentlyViewed.length > 0 || recentStatus === 'loading' || recentError) && (
-        <ListingSection
-          id="recently-viewed"
-          title="Recently viewed"
-          listings={recentlyViewed}
-          actionLabel="See all"
-          actionTo="/browse/recently-viewed"
-          loading={recentStatus === 'loading'}
-          error={recentError}
-          onRetry={() => {
-            void dispatch(loadRecentlyViewed())
-          }}
-        />
-      )}
+      {recentHeading?.visible !== false &&
+        (recentlyViewed.length > 0 || recentStatus === 'loading' || recentError) && (
+          <ListingSection
+            id="recently-viewed"
+            title={recentHeading?.title?.trim() || 'Recently viewed'}
+            listings={recentlyViewed}
+            actionLabel={recentHeading?.link_label?.trim() || 'See all'}
+            actionTo={recentHeading?.link_url?.trim() || '/browse/recently-viewed'}
+            loading={recentStatus === 'loading'}
+            error={recentError}
+            onRetry={() => {
+              void dispatch(loadRecentlyViewed())
+            }}
+          />
+        )}
 
       {cmsReady && (
         <>

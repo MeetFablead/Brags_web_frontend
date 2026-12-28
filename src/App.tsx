@@ -31,6 +31,7 @@ import { RegisterPage } from '@/pages/RegisterPage'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
 import { SearchResultsPage } from '@/pages/SearchResultsPage'
 import { ShnouponsPage } from '@/pages/ShnouponsPage'
+import { WebCardPage } from '@/pages/WebCardPage'
 import { WishlistPage } from '@/pages/WishlistPage'
 import { Route, Routes } from 'react-router-dom'
 
@@ -43,6 +44,8 @@ function App() {
         <Route path="/categories" element={<AllCategoriesPage />} />
         <Route path="/search" element={<SearchResultsPage />} />
         <Route path="/listing/:id" element={<ListingPage />} />
+        {/* Web cards get their own screen: no player, no gallery, no Basket. */}
+        <Route path="/web-card/:id" element={<WebCardPage />} />
         <Route path="/category/:slug" element={<CategoryPage />} />
         <Route path="/browse/:type" element={<BrowsePage />} />
         <Route path="/discover" element={<BrowsePage />} />

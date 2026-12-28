@@ -1,5 +1,23 @@
 @import 'tailwindcss';
 
+/*
+ * Design tokens.
+ *
+ * Two palettes, one set of names.
+ *
+ * `@theme` holds the WEBSITE values — the desktop design, which must not
+ * change. The media query below restates the same variables with the consumer
+ * app's values, so the mobile web app reads 1:1 with Flutter. Tailwind v4
+ * compiles `bg-navy-800` to `var(--color-navy-800)`, so overriding the
+ * variable re-colours every utility at that width without touching a single
+ * class name.
+ *
+ * The breakpoint is `lg` (1024px), the same line the mobile bottom navigation
+ * is mounted on. Move one and move the other.
+ *
+ * ⚠ Add a token to one list and you must add it to the other, or the mobile
+ * value silently leaks onto the desktop site.
+ */
 @theme {
   /* Navy used by the hero banner and the Explore Shnoup button */
   --color-navy-700: #1d4567;
@@ -10,6 +28,12 @@
   --color-accent-400: #4d9ce0;
   --color-accent-500: #2979c9;
   --color-accent-600: #1f66b0;
+  /* Soft blue fill. App-only token; the desktop site has no counterpart, so it
+     is given the nearest existing tint rather than the app's #DBEAFE. */
+  --color-accent-soft: #dceaf6;
+
+  /* Page canvas. White on desktop, as the site has always been. */
+  --color-canvas: #ffffff;
 
   /* Category tiles */
   --color-tile: #eaeff5;
@@ -21,6 +45,7 @@
   --color-basket-hover: #f7ca00;
   --color-website: #aed8f2;
   --color-website-hover: #96c9ea;
+  --color-website-bg: #f4fafe;
 
   /* Discount badge */
   --color-badge: #e5336e;
@@ -28,9 +53,19 @@
   /* Shnoupon purple: the code pill and its handwritten "tap to copy" note */
   --color-shnoupon: #a855f7;
   --color-shnoupon-ink: #9333ea;
+  --color-shnoupon-soft: #f6ecfe;
+
+  /* WhatsApp green */
+  --color-whatsapp: #1e9e52;
+  --color-whatsapp-hover: #178244;
+
+  --color-success: #16a34a;
+  --color-error: #dc2626;
 
   /* Basket count badge */
   --color-count: #e23b3b;
+
+  --color-muted: #64748b;
 
   --font-sans:
     'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
@@ -38,6 +73,49 @@
 
   /* Handwritten note face. Fallbacks are the stock script on each platform. */
   --font-script: 'Caveat', 'Segoe Script', 'Bradley Hand', 'Comic Sans MS', cursive;
+}
+
+/*
+ * The mobile web app's palette: the consumer app's exact tokens. The comment
+ * beside each one is its name in that spec.
+ */
+@media (max-width: 1023px) {
+  :root {
+    /* bragsNavy #0F253E (dark #0A203A) */
+    --color-navy-700: #1b3a5c;
+    --color-navy-800: #0f253e;
+    --color-navy-900: #0a203a;
+
+    /* primaryBlue #2563EB (soft #DBEAFE, ink #1D4ED8) */
+    --color-accent-400: #60a5fa;
+    --color-accent-500: #2563eb;
+    --color-accent-600: #1d4ed8;
+    --color-accent-soft: #dbeafe;
+
+    /* background #F8FAFC / #F1F5F9, border #E2E8F0 */
+    --color-canvas: #f8fafc;
+    --color-tile: #f1f5f9;
+    --color-tile-hover: #e2e8f0;
+    --color-tile-border: #e2e8f0;
+
+    /* basketYellow #FACC15 */
+    --color-basket: #facc15;
+    --color-basket-hover: #eab308;
+
+    /* webCardButton #BAE6FD (bg #F0F9FF) */
+    --color-website: #bae6fd;
+    --color-website-hover: #7dd3fc;
+    --color-website-bg: #f0f9ff;
+
+    /* shnouponPink #E11D48 (soft #FFE4E6) */
+    --color-badge: #e11d48;
+    --color-shnoupon: #e11d48;
+    --color-shnoupon-ink: #be123c;
+    --color-shnoupon-soft: #ffe4e6;
+
+    /* error #DC2626 */
+    --color-count: #dc2626;
+  }
 }
 
 @layer base {
@@ -60,6 +138,19 @@ body {
   margin: 0;
   background-color: #ffffff;
   color: #1f2a37;
+}
+
+/*
+ * The mobile bottom navigation floats over the page, so the last section of
+ * every page would sit underneath it. The bar is only mounted below `lg`, and
+ * this matches that breakpoint; see MobileBottomNav.
+ */
+@media (max-width: 1023px) {
+  body {
+    /* The app's page canvas, which the white card surfaces sit on. */
+    background-color: #f8fafc;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .no-scrollbar {

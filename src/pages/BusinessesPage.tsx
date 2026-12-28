@@ -1,15 +1,12 @@
+import type { Business } from '@/api/brands'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { PLACEHOLDER_IMAGE } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { selectIsAuthenticated } from '@/store/authSlice'
-import { isBroadLocation, selectSelectedLocation } from '@/store/locationSlice'
+import { isBroadLocation, selectLocationQuery, selectSelectedLocation } from '@/store/locationSlice'
 import {
-  loadBrands,
-  selectBrands,
-  selectBrandsError,
-  selectBrandsHasMore,
-  selectBrandsPage,
-  selectBrandsStatus,
+  loadBusinesses,
+  selectBusinesses,
+  selectBusinessesError,
+  selectBusinessesStatus,
 } from '@/store/brandsSlice'
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -17,22 +14,28 @@ import { Link } from 'react-router-dom'
 import { FaLocationDot, FaShop } from 'react-icons/fa6'
 
 /**
- * View All for the home row. Pages through `customer/brands` on demand rather
- * than deriving businesses from the listings feed, so brands with no listings
- * still appear.
+ * View All for the home row.
+ *
+ * Reads `customer/businesses` (spec §10.5), which carries the real
+ * `listing_count` and each trader's own location, and never the system
+ * `Generic` bucket. Not derived from the listings feed, so a business with no
+ * published listings still appears.
  */
+const PER_PAGE = 60
+
+/** `listing_count` is the current field; `video_count` is the older name. */
+function listingCount(business: Business): number {
+  return business.listing_count ?? business.video_count ?? 0
+}
 export function BusinessesPage() {
   const dispatch = useAppDispatch()
-  const brands = useAppSelector(selectBrands)
-  const status = useAppSelector(selectBrandsStatus)
-  const error = useAppSelector(selectBrandsError)
-  const hasMore = useAppSelector(selectBrandsHasMore)
-  const page = useAppSelector(selectBrandsPage)
-  const signedIn = useAppSelector(selectIsAuthenticated)
+  const brands = useAppSelector(selectBusinesses)
+  const status = useAppSelector(selectBusinessesStatus)
+  const error = useAppSelector(selectBusinessesError)
   const selectedLocation = useAppSelector(selectSelectedLocation)
-  const pageTitle = isBroadLocation(selectedLocation)
-    ? 'Explore businesses'
-    : 'Local businesses'
+  const locationQuery = useAppSelector(selectLocationQuery)
+  const locationKey = JSON.stringify(locationQuery)
+  const pageTitle = isBroadLocation(selectedLocation) ? 'Explore businesses' : 'Local businesses'
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'featured' | 'az' | 'listings'>('featured')
 
@@ -45,21 +48,25 @@ export function BusinessesPage() {
     const list = q
       ? real.filter(
           (b) =>
-            b.store_name.toLowerCase().includes(q) || (b.bio ?? '').toLowerCase().includes(q),
+            b.store_name.toLowerCase().includes(q) ||
+            (b.bio ?? '').toLowerCase().includes(q) ||
+            (b.location ?? '').toLowerCase().includes(q),
         )
       : [...real]
     if (sort === 'az') list.sort((a, b) => a.store_name.localeCompare(b.store_name))
-    if (sort === 'listings') list.sort((a, b) => (b.video_count ?? 0) - (a.video_count ?? 0))
+    if (sort === 'listings') {
+      list.sort((a, b) => listingCount(b) - listingCount(a))
+    }
     return list
   }, [brands, query, sort])
 
-  // Keyed on `signedIn` because the thunk reads a different route either side
-  // of sign-in: the public catalogue for a guest, `customer/brands` — the only
-  // source of `is_followed` — once there is a token.
+  // Refetched on every location change: the list is filtered server-side.
   useEffect(() => {
-    const promise = dispatch(loadBrands({ page: 1 }))
+    const promise = dispatch(
+      loadBusinesses({ page: 1, per_page: PER_PAGE, ...JSON.parse(locationKey) }),
+    )
     return () => promise.abort()
-  }, [dispatch, signedIn])
+  }, [dispatch, locationKey])
 
   const loading = status === 'idle' || status === 'loading'
   const initialLoading = loading && brands.length === 0
@@ -84,7 +91,9 @@ export function BusinessesPage() {
           {error}{' '}
           <button
             type="button"
-            onClick={() => void dispatch(loadBrands({ page: Math.max(page, 1) }))}
+            onClick={() =>
+              void dispatch(loadBusinesses({ page: 1, per_page: PER_PAGE, ...locationQuery }))
+            }
             className="font-semibold underline underline-offset-2"
           >
             Try again
@@ -139,62 +148,60 @@ export function BusinessesPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {filteredBrands.map((brand) => (
-              <Link
-                key={brand.brand_id}
-                to={`/business/${brand.brand_id}`}
-                className="group hover:border-accent-400 flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-5 text-center transition hover:shadow-md"
-              >
-                <div className="ring-tile h-16 w-16 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-2">
-                  <img
-                    src={brand.avatar_url || PLACEHOLDER_IMAGE}
-                    alt=""
-                    loading="lazy"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
+            {filteredBrands.map((business) => {
+              const logo = business.avatar?.trim() || business.logo_url?.trim()
+              const count = listingCount(business)
+              const followers = business.follower_count ?? business.followers ?? 0
+              return (
+                <Link
+                  key={business.seller_id || business.brand_id || business.id}
+                  to={`/business/${business.seller_id || business.brand_id}`}
+                  className="group hover:border-accent-400 flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-5 text-center transition hover:shadow-md"
+                >
+                  <div className="ring-tile h-16 w-16 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-2">
+                    {logo ? (
+                      <img
+                        src={logo}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="bg-accent-soft text-accent-600 grid h-full w-full place-items-center text-[24px] font-extrabold">
+                        {business.store_name?.trim().charAt(0).toUpperCase() || '?'}
+                      </span>
+                    )}
+                  </div>
 
-                <h2 className="group-hover:text-accent-600 line-clamp-2 text-[13px] font-bold text-slate-900">
-                  {brand.store_name}
-                </h2>
-                {brand.bio?.trim() && (
-                  <p className="line-clamp-2 text-[11px] text-slate-500">{brand.bio}</p>
-                )}
-
-                <p className="flex items-center gap-1 text-[10px] text-slate-400">
-                  <FaLocationDot className="h-2.5 w-2.5" aria-hidden="true" />
-                  {selectedLocation}
-                </p>
-
-                <span className="mt-auto flex flex-wrap justify-center gap-1">
-                  <span className="bg-tile text-navy-800 rounded-full px-2.5 py-[3px] text-[10px] font-semibold">
-                    {brand.video_count === 1 ? '1 listing' : `${brand.video_count ?? 0} listings`}
-                  </span>
-                  {/* Hidden at zero: "0 followers" reads as a failing business. */}
-                  {brand.follower_count > 0 && (
-                    <span className="bg-tile text-navy-800 rounded-full px-2.5 py-[3px] text-[10px] font-semibold">
-                      {brand.follower_count === 1
-                        ? '1 follower'
-                        : `${brand.follower_count} followers`}
-                    </span>
+                  <h2 className="group-hover:text-accent-600 line-clamp-2 text-[13px] font-bold text-slate-900">
+                    {business.store_name}
+                  </h2>
+                  {business.bio?.trim() && (
+                    <p className="line-clamp-2 text-[11px] text-slate-500">{business.bio}</p>
                   )}
-                </span>
-              </Link>
-            ))}
-          </div>
 
-          {hasMore && (
-            <div className="mt-6 flex justify-center">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void dispatch(loadBrands({ page: page + 1 }))}
-                className="bg-navy-700 hover:bg-navy-800 rounded-full px-6 py-2.5 text-[13px] font-bold text-white transition disabled:opacity-60"
-              >
-                {loading ? 'Loading...' : 'Load more businesses'}
-              </button>
-            </div>
-          )}
+                  <p className="flex w-full items-center justify-center gap-1 text-[10px] text-slate-400">
+                    <FaLocationDot className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {business.location?.trim() || selectedLocation}
+                    </span>
+                  </p>
+
+                  <span className="mt-auto flex flex-wrap justify-center gap-1">
+                    <span className="bg-tile text-navy-800 rounded-full px-2.5 py-[3px] text-[10px] font-semibold">
+                      {count === 1 ? '1 listing' : `${count} listings`}
+                    </span>
+                    {/* Hidden at zero: "0 followers" reads as a failing business. */}
+                    {followers > 0 && (
+                      <span className="bg-tile text-navy-800 rounded-full px-2.5 py-[3px] text-[10px] font-semibold">
+                        {followers === 1 ? '1 follower' : `${followers} followers`}
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
         </>
       )}
     </div>

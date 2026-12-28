@@ -169,6 +169,8 @@ export interface BrandSeller {
   whatsapp_number?: string
   whatsapp_url?: string
   product_reviews_link?: string
+  /** Public contact address; the profile's Email action is hidden without it. */
+  email?: string
   website?: string
   website_url?: string
   destination_link?: string
@@ -305,6 +307,8 @@ export interface Business {
   avatar: string
   logo_url: string
   listing_count: number
+  /** Older name for `listing_count`; some records still carry only this. */
+  video_count?: number
   phone?: string
   phone_number?: string
   telephone?: string
@@ -318,6 +322,8 @@ export interface Business {
   follower_count?: number
   saved_count?: number
   bio?: string
+  /** Set on the system `Generic` bucket, which is not a real storefront. */
+  is_system_generic?: boolean
 }
 
 export interface BusinessesResponse {

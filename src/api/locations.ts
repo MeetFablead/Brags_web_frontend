@@ -31,9 +31,7 @@ export interface LocationsResolveResponse {
  * which resolve with `is_served: true` and a null `lat`/`lng`.
  */
 export type ResolveLocationParams =
-  | { postcode: string }
-  | { location: string }
-  | { lat: number; lng: number }
+  { postcode: string } | { location: string } | { lat: number; lng: number }
 
 /**
  * Resolves a postcode or a coordinate pair to a place.

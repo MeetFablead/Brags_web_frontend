@@ -1,3 +1,4 @@
+import { listingHref } from '@/lib/videoListing'
 import type { Listing } from '@/types/catalogue'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -23,7 +24,7 @@ export function ShnouponCard({
   discount: string
 }) {
   const navigate = useNavigate()
-  const to = `/listing/${listing.id}`
+  const to = listingHref(listing)
 
   return (
     <article

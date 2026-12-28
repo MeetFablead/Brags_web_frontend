@@ -1,5 +1,6 @@
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
+  removeFromWishlist,
   saveToWishlist,
   selectWishlistSavingId,
   toggleWishlist,
@@ -27,7 +28,16 @@ export function useToggleWishlist() {
 
   const toggle = useCallback(
     (listing: Listing): boolean => {
-      if (!signedIn) return false
+      const alreadySaved = items.some((item) => item.id === listing.id)
+
+      // Guests cannot save, but they can un-save: the slice is persisted, so a
+      // filled heart on a guest's screen is a real row in `localStorage` and
+      // the heart has to be able to empty it. Only the *add* needs an account.
+      if (!signedIn) {
+        if (!alreadySaved) return false
+        dispatch(removeFromWishlist(listing.id))
+        return true
+      }
 
       const videoId = Number(listing.id)
       if (!Number.isInteger(videoId) || videoId <= 0) {
@@ -35,7 +45,6 @@ export function useToggleWishlist() {
         return true
       }
 
-      const alreadySaved = items.some((item) => item.id === listing.id)
       if (alreadySaved) void dispatch(unsaveFromWishlist(listing))
       else void dispatch(saveToWishlist(listing))
       return true
@@ -43,16 +52,26 @@ export function useToggleWishlist() {
     [dispatch, signedIn, items],
   )
 
-  /** Unsaves without toggling, for a Remove button that must not re-save. */
+  /**
+   * Unsaves without toggling, for a Remove button that must not re-save.
+   *
+   * ⚠ Unlike {@link toggle}, this never refuses a guest. Guests cannot *add*
+   * to the Wishlist, but the slice is persisted, so a guest can still be
+   * looking at rows saved in an earlier session or by an earlier build of the
+   * app. Returning false here left those rows permanently undeletable: the
+   * button called this, got `false`, and nothing happened. A guest has no
+   * server-side list, so removing the local copy is the whole operation.
+   */
   const remove = useCallback(
     (listing: Listing): boolean => {
-      if (!signedIn) return false
-
       const videoId = Number(listing.id)
-      if (Number.isInteger(videoId) && videoId > 0) {
+      if (signedIn && Number.isInteger(videoId) && videoId > 0) {
         void dispatch(unsaveFromWishlist(listing))
       } else {
-        dispatch(toggleWishlist(listing))
+        // `removeFromWishlist`, not `toggleWishlist`: a toggle would *add* the
+        // listing back if it were not in the list, which is the opposite of
+        // what a Remove button must do.
+        dispatch(removeFromWishlist(listing.id))
       }
       return true
     },

@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { isRegisteredListing, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
+import { selectLocationQuery } from '@/store/locationSlice'
 import { selectIsAuthenticated } from '@/store/authSlice'
 import {
   fetchBrowseVideos,
@@ -54,6 +55,9 @@ export function ShnouponsPage() {
   const videosStatus = useAppSelector(selectBrowseVideosStatus)
   const videosError = useAppSelector(selectBrowseVideosError)
   const coupons = useAppSelector(selectCoupons)
+  /* The chosen place, sent so the page is filtered server-side. */
+  const locationQuery = useAppSelector(selectLocationQuery)
+  const locationKey = JSON.stringify(locationQuery)
 
   const [gateOpen, setGateOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -61,9 +65,11 @@ export function ShnouponsPage() {
   const [sort, setSort] = useState<'featured' | 'az'>('featured')
 
   useEffect(() => {
-    const promise = dispatch(fetchBrowseVideos({ page: 1, per_page: FEED_PER_PAGE }))
+    const promise = dispatch(
+      fetchBrowseVideos({ page: 1, per_page: FEED_PER_PAGE, ...JSON.parse(locationKey) }),
+    )
     return () => promise.abort()
-  }, [dispatch])
+  }, [dispatch, locationKey])
 
   // Only a signed-in consumer has coupons, and only they may see the values.
   useEffect(() => {
@@ -194,7 +200,9 @@ export function ShnouponsPage() {
           <button
             type="button"
             onClick={() => {
-              void dispatch(fetchBrowseVideos({ page: 1, per_page: FEED_PER_PAGE }))
+              void dispatch(
+                fetchBrowseVideos({ page: 1, per_page: FEED_PER_PAGE, ...locationQuery }),
+              )
             }}
             className="font-semibold underline underline-offset-2"
           >

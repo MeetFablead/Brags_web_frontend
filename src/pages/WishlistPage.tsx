@@ -3,21 +3,19 @@ import { ConfirmDialog } from '@/components/modals/ConfirmDialog'
 import { cn } from '@/lib/cn'
 import { useAddToBasket } from '@/hooks/useAddToBasket'
 import { useToggleWishlist } from '@/hooks/useToggleWishlist'
+import { listingHref } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
-import {
-  loadFollowedBrands,
-  selectFollowedBrands,
-  toggleFollowBrand,
-} from '@/store/brandsSlice'
+import { loadFollowedBrands, selectFollowedBrands, toggleFollowBrand } from '@/store/brandsSlice'
 import { removeSavedBusiness } from '@/store/savedBusinessesSlice'
 import type { BusinessSummary } from '@/types/catalogue'
 import {
   clearWishlistError,
   loadWishlist,
+  repairWishlistItems,
   selectWishlistError,
   selectWishlistStatus,
 } from '@/store/wishlistSlice'
-import { Search } from 'lucide-react'
+import { ImageOff, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -75,6 +73,18 @@ export function WishlistPage() {
       followedPromise.abort()
     }
   }, [dispatch, signedIn])
+
+  // Rows restored from `localStorage` are not re-read by `loadWishlist` — and
+  // for a guest nothing is read at all — so anything stored without its title
+  // or image is repaired from the listing itself. A no-op when the stored rows
+  // are fine, which is the normal case.
+  useEffect(() => {
+    // Not aborted on cleanup: under StrictMode's double-mount that would
+    // cancel the repair and leave the broken rows on screen.
+    void dispatch(repairWishlistItems())
+    // Mount-only on purpose: this reads `items` through `getState`, so
+    // depending on them would re-run the repair after it rewrote the list.
+  }, [dispatch])
 
   // The slice is persisted, so a stale status or error could otherwise follow
   // the user into a signed-out session.
@@ -203,17 +213,26 @@ export function WishlistPage() {
               key={listing.id}
               className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-3"
             >
-              <Link to={`/listing/${listing.id}`} className="shrink-0">
-                <img
-                  src={listing.imageUrl}
-                  alt=""
-                  className="h-16 w-16 rounded-lg bg-slate-100 object-cover sm:h-20 sm:w-20"
-                />
+              <Link
+                to={listingHref(listing)}
+                className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:h-20 sm:w-20"
+              >
+                {/* A saved item can have no usable still — the API sometimes
+                    sends only the video file, which an <img> cannot decode and
+                    renders as a black or broken box. Draw a neutral tile
+                    instead, as the cards do. */}
+                {listing.imageIsPlaceholder ? (
+                  <span className="flex h-full w-full items-center justify-center text-slate-400">
+                    <ImageOff className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                ) : (
+                  <img src={listing.imageUrl} alt="" className="h-full w-full object-cover" />
+                )}
               </Link>
 
               <div className="min-w-0 flex-1">
                 <Link
-                  to={`/listing/${listing.id}`}
+                  to={listingHref(listing)}
                   className="hover:text-accent-600 text-[14px] font-bold text-slate-900"
                 >
                   {listing.title}

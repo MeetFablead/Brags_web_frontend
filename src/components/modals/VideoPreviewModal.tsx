@@ -1,3 +1,5 @@
+import { VideoPlayer } from '@/components/catalogue/VideoPlayer'
+import { useIsAppViewport } from '@/hooks/useIsAppViewport'
 import { Modal } from '@/components/modals/Modal'
 import { Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -22,18 +24,31 @@ export function VideoPreviewModal({
   businessName,
   listingUrl,
 }: VideoPreviewModalProps) {
+  const isApp = useIsAppViewport()
+
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <div className="space-y-3">
         {videoUrl ? (
-          <video
-            src={videoUrl}
-            poster={posterUrl}
-            controls
-            autoPlay
-            playsInline
-            className="aspect-video w-full rounded-xl bg-black object-contain"
-          />
+          isApp ? (
+            /* The app's player: ±10s skip, which no native control set has. */
+            <VideoPlayer
+              src={videoUrl}
+              poster={posterUrl}
+              title={title}
+              autoPlay
+              className="aspect-video w-full"
+            />
+          ) : (
+            <video
+              src={videoUrl}
+              poster={posterUrl}
+              controls
+              autoPlay
+              playsInline
+              className="aspect-video w-full rounded-xl bg-black object-contain"
+            />
+          )
         ) : (
           <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-900">
             <img src={posterUrl} alt={title} className="h-full w-full object-cover opacity-60" />

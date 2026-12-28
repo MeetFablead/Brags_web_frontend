@@ -23,6 +23,7 @@ import {
 } from '@/api/catalogue'
 import { getApiErrorMessage } from '@/api/client'
 import type { RootState } from '@/store'
+import type { LocationQuery } from '@/store/locationSlice'
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 
 type RequestStatus = 'idle' | 'loading' | 'succeeded' | 'failed'
@@ -67,6 +68,17 @@ interface CatalogueState {
   browseVideosStatus: RequestStatus
   browseVideosError: string | null
   browseVideosTotal: number
+  /**
+   * Listings carrying a Shnoupon, for the homepage row and the Offers page.
+   *
+   * Queried with `shnoupons_only=1` rather than sieved out of `videos`: the
+   * shared feed is a page of the newest records, and whether any of them
+   * happens to carry a code is luck. Held in its own slot so the row survives
+   * the featured feed being refetched with different params.
+   */
+  shnouponVideos: VideoItem[]
+  shnouponVideosStatus: RequestStatus
+  shnouponVideosError: string | null
   /**
    * Feed items the businesses row is gathered from. The API has no businesses
    * endpoint, so they are collected from a wide page of listings; it is held
@@ -138,6 +150,9 @@ const initialState: CatalogueState = {
   browseVideosStatus: 'idle',
   browseVideosError: null,
   browseVideosTotal: 0,
+  shnouponVideos: [],
+  shnouponVideosStatus: 'idle',
+  shnouponVideosError: null,
   businessVideos: [],
   businessVideosStatus: 'idle',
   businessVideosError: null,
@@ -326,6 +341,8 @@ const CATEGORY_FEED_PER_PAGE = 100
 export interface CategoryVideosArg {
   categoryId: number
   childCategoryId?: number
+  /** The chosen place, so the category is filtered the same way the home rows are. */
+  location?: LocationQuery
 }
 
 export const fetchCategoryVideos = createAsyncThunk<
@@ -334,7 +351,7 @@ export const fetchCategoryVideos = createAsyncThunk<
   { rejectValue: string }
 >(
   'catalogue/fetchCategoryVideos',
-  async ({ categoryId, childCategoryId }, { rejectWithValue, signal }) => {
+  async ({ categoryId, childCategoryId, location }, { rejectWithValue, signal }) => {
     try {
       const res = await fetchVideoFeed(
         {
@@ -342,6 +359,7 @@ export const fetchCategoryVideos = createAsyncThunk<
           per_page: CATEGORY_FEED_PER_PAGE,
           category_id: categoryId,
           ...(childCategoryId !== undefined ? { child_category_id: childCategoryId } : {}),
+          ...(location ?? {}),
         },
         signal,
       )
@@ -382,6 +400,32 @@ export const fetchBusinessFeed = createAsyncThunk<VideoItem[], void, { rejectVal
     }
   },
 )
+
+/**
+ * Listings carrying a Shnoupon.
+ *
+ * Asks for a wide page because the row is filtered again on the client: the
+ * server's `shnoupons_only` does not exclude external web cards, and a web card
+ * must never appear among the offers (spec §10.7).
+ */
+export const fetchShnouponFeed = createAsyncThunk<
+  VideoItem[],
+  LocationQuery | undefined,
+  { rejectValue: string }
+>('catalogue/fetchShnouponFeed', async (params, { rejectWithValue, signal }) => {
+  try {
+    const res = await fetchVideoFeed(
+      { page: 1, per_page: 50, shnoupons_only: 1, ...(params ?? {}) },
+      signal,
+    )
+    if (res.status === 'error' || !res.data) {
+      return rejectWithValue(res.message ?? 'Unable to load Shnoupons.')
+    }
+    return res.data.items
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Unable to load Shnoupons.'))
+  }
+})
 
 /** The listings belonging to one brand (`customer/videos?brand_id=<id>`). */
 export const fetchBrandVideos = createAsyncThunk<
@@ -616,6 +660,21 @@ const catalogueSlice = createSlice({
         state.browseVideosError = action.payload ?? 'Unable to load listings.'
         state.browseVideos = []
       })
+      .addCase(fetchShnouponFeed.pending, (state) => {
+        state.shnouponVideosStatus = 'loading'
+        state.shnouponVideosError = null
+      })
+      .addCase(fetchShnouponFeed.fulfilled, (state, action) => {
+        state.shnouponVideosStatus = 'succeeded'
+        state.shnouponVideosError = null
+        state.shnouponVideos = action.payload
+      })
+      .addCase(fetchShnouponFeed.rejected, (state, action) => {
+        if (action.meta.aborted) return
+        state.shnouponVideosStatus = 'failed'
+        state.shnouponVideosError = action.payload ?? 'Unable to load Shnoupons.'
+        state.shnouponVideos = []
+      })
       .addCase(fetchBusinessFeed.pending, (state) => {
         state.businessVideosStatus = 'loading'
         state.businessVideosError = null
@@ -785,6 +844,9 @@ export const selectBrowseVideos = (state: RootState) => state.catalogue.browseVi
 export const selectBrowseVideosStatus = (state: RootState) => state.catalogue.browseVideosStatus
 export const selectBrowseVideosError = (state: RootState) => state.catalogue.browseVideosError
 export const selectBrowseVideosTotal = (state: RootState) => state.catalogue.browseVideosTotal
+export const selectShnouponVideos = (state: RootState) => state.catalogue.shnouponVideos
+export const selectShnouponVideosStatus = (state: RootState) => state.catalogue.shnouponVideosStatus
+export const selectShnouponVideosError = (state: RootState) => state.catalogue.shnouponVideosError
 export const selectBusinessVideos = (state: RootState) => state.catalogue.businessVideos
 export const selectBusinessVideosStatus = (state: RootState) => state.catalogue.businessVideosStatus
 export const selectBusinessVideosError = (state: RootState) => state.catalogue.businessVideosError

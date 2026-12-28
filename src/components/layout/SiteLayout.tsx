@@ -2,6 +2,7 @@ import { BasketToast } from '@/components/catalogue/BasketToast'
 import { Footer } from '@/components/layout/Footer'
 import { Header } from '@/components/layout/Header'
 import { MainNav } from '@/components/layout/MainNav'
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
 import { useAccountSync } from '@/hooks/useAccountSync'
 import { useAppDispatch } from '@/store'
 import { fetchSiteConfig } from '@/store/cmsSlice'
@@ -25,7 +26,7 @@ export function SiteLayout() {
   }, [pathname])
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="bg-canvas flex min-h-screen flex-col">
       <Header />
       <MainNav />
 
@@ -34,6 +35,9 @@ export function SiteLayout() {
       </main>
 
       <Footer />
+
+      {/* Brags | Wishlist | SHNOUP | Basket | You — mobile web only. */}
+      <MobileBottomNav />
 
       {/* Confirms an add from anywhere in the app. */}
       <BasketToast />

@@ -11,6 +11,7 @@ import { cn } from '@/lib/cn'
 import { filterAndSortListings } from '@/lib/filterListings'
 import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
+import { selectLocationQuery } from '@/store/locationSlice'
 import {
   fetchCategories,
   fetchCategoryDetail,
@@ -48,6 +49,9 @@ export function CategoryPage() {
   const categoryVideos = useAppSelector(selectCategoryVideos)
   const videosStatus = useAppSelector(selectCategoryVideosStatus)
   const videosError = useAppSelector(selectCategoryVideosError)
+  /* The chosen place, sent so the category is filtered server-side. */
+  const locationQuery = useAppSelector(selectLocationQuery)
+  const locationKey = JSON.stringify(locationQuery)
 
   // The detail endpoint takes a numeric id, so a slug route is resolved
   // against the cached tree. A numeric route param is used as-is.
@@ -80,9 +84,15 @@ export function CategoryPage() {
   // Listings for this category come from the shared discovery feed.
   useEffect(() => {
     if (categoryId !== null) {
-      void dispatch(fetchCategoryVideos({ categoryId, childCategoryId: activeChildId }))
+      void dispatch(
+        fetchCategoryVideos({
+          categoryId,
+          childCategoryId: activeChildId,
+          location: JSON.parse(locationKey),
+        }),
+      )
     }
-  }, [dispatch, categoryId, activeChildId])
+  }, [dispatch, categoryId, activeChildId, locationKey])
 
   /**
    * The feed is not known to filter by category server-side, so matches are
@@ -189,7 +199,13 @@ export function CategoryPage() {
               <button
                 type="button"
                 onClick={() =>
-                  void dispatch(fetchCategoryVideos({ categoryId, childCategoryId: activeChildId }))
+                  void dispatch(
+                    fetchCategoryVideos({
+                      categoryId,
+                      childCategoryId: activeChildId,
+                      location: locationQuery,
+                    }),
+                  )
                 }
                 className="font-semibold underline underline-offset-2"
               >
@@ -206,10 +222,7 @@ export function CategoryPage() {
 
       <div className="mb-5 flex items-center gap-3">
         <span
-          className={cn(
-            'grid h-10 w-10 shrink-0 place-items-center rounded-xl',
-            categoryChipClass,
-          )}
+          className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-xl', categoryChipClass)}
         >
           <CategoryIcon className="h-5 w-5" aria-hidden="true" />
         </span>

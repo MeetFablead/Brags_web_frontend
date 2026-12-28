@@ -1,9 +1,18 @@
-import type { Brand, BrandSeller, FollowTarget, SellerOption } from '@/api/brands'
+import type {
+  Brand,
+  BrandSeller,
+  BrandsParams,
+  Business,
+  FollowTarget,
+  SellerOption,
+} from '@/api/brands'
 import {
   brandsFrom,
+  businessesFrom,
   fetchBrandById,
   fetchBrandSeller,
   fetchBrands,
+  fetchBusinesses,
   fetchFollowedBrands,
   fetchPublicBrands,
   fetchSellersList,
@@ -16,6 +25,7 @@ import {
 import { getApiErrorMessage } from '@/api/client'
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import type { RootState } from '@/store'
+import type { LocationQuery } from '@/store/locationSlice'
 
 export const BRANDS_PER_PAGE = 20
 
@@ -36,6 +46,17 @@ interface BrandsState {
   followedBrands: Brand[]
   followStatus: Record<string, Status>
   followError: string | null
+  /**
+   * Registered businesses from `customer/businesses`.
+   *
+   * Kept apart from `items` (`customer/brands`). A brand is a storefront; a
+   * business is the trader behind it, and only this route carries their phone,
+   * WhatsApp, website and real `listing_count`, and never the system `Generic`
+   * bucket. The businesses row and page read this one (spec §10.5).
+   */
+  businesses: Business[]
+  businessesStatus: Status
+  businessesError: string | null
   /** The "Report a Seller" dropdown. */
   sellerOptions: SellerOption[]
   sellerOptionsStatus: Status
@@ -54,6 +75,9 @@ const initialState: BrandsState = {
   followedBrands: [],
   followStatus: {},
   followError: null,
+  businesses: [],
+  businessesStatus: 'idle',
+  businessesError: null,
   sellerOptions: [],
   sellerOptionsStatus: 'idle',
   sellerOptionsError: null,
@@ -77,6 +101,29 @@ interface BrandsPageResult {
  * on `fetchBrands` — the public catalogue is read instead, so a signed-in
  * customer never sees fewer businesses than a guest.
  */
+/**
+ * Registered businesses, optionally scoped to a location.
+ *
+ * Guests included: `customer/businesses` serves an unauthenticated request, so
+ * there is no public/customer split to pick between as there is for brands.
+ */
+export const loadBusinesses = createAsyncThunk<
+  Business[],
+  (BrandsParams & LocationQuery) | void,
+  { rejectValue: string }
+>('brands/loadBusinesses', async (arg, { rejectWithValue, signal }) => {
+  try {
+    const res = await fetchBusinesses({ page: 1, per_page: 20, ...(arg ?? {}) }, signal)
+    if (res?.status === 'error') {
+      return rejectWithValue(res.message ?? 'Unable to load businesses.')
+    }
+    // The system `Generic` bucket is a catch-all, not a storefront.
+    return businessesFrom(res).filter((business) => !business.is_system_generic)
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'Unable to load businesses.'))
+  }
+})
+
 export const loadBrands = createAsyncThunk<
   BrandsPageResult,
   { page?: number; perPage?: number } | void,
@@ -227,6 +274,21 @@ const brandsSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(loadBusinesses.pending, (state) => {
+        state.businessesStatus = 'loading'
+        state.businessesError = null
+      })
+      .addCase(loadBusinesses.fulfilled, (state, action) => {
+        state.businessesStatus = 'succeeded'
+        state.businessesError = null
+        state.businesses = action.payload
+      })
+      .addCase(loadBusinesses.rejected, (state, action) => {
+        if (action.meta.aborted) return
+        state.businessesStatus = 'failed'
+        state.businessesError = action.payload ?? 'Unable to load businesses.'
+        state.businesses = []
+      })
       .addCase(loadBrands.pending, (state) => {
         state.status = 'loading'
         state.error = null
@@ -325,6 +387,9 @@ export const { clearFollowError } = brandsSlice.actions
 export default brandsSlice.reducer
 
 export const selectBrands = (state: RootState) => state.brands.items
+export const selectBusinesses = (state: RootState) => state.brands.businesses
+export const selectBusinessesStatus = (state: RootState) => state.brands.businessesStatus
+export const selectBusinessesError = (state: RootState) => state.brands.businessesError
 export const selectBrandsStatus = (state: RootState) => state.brands.status
 export const selectBrandsError = (state: RootState) => state.brands.error
 export const selectBrandsHasMore = (state: RootState) => state.brands.hasMore

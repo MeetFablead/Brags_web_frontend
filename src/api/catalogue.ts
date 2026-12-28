@@ -144,6 +144,8 @@ export interface VideoItem {
   overlays: unknown[]
   caption: string
   description: string
+  /** Long-form body, HTML or Markdown. Preferred over `description`. */
+  detailed_description?: string
   /** Pre-formatted by the API, e.g. "£0.00" — not a number. */
   price: string
   keywords: string
@@ -290,6 +292,25 @@ export function toApiSort(sort: string | undefined): ApiSortOption | undefined {
  * back to the plain file URL for items the server does not host locally, such
  * as web cards.
  */
+/**
+ * Where "View Website" and "View & Buy" should actually send the consumer.
+ *
+ * `destination_link` sometimes points back at `brags.co.uk/product/...`, which
+ * is a Brags page, not the business's own — following it would loop the
+ * consumer back into the catalogue instead of taking them to the seller. When
+ * that is what came back and a real `website_url` exists, the latter wins
+ * (spec §10.2).
+ */
+export function destinationUrl(
+  item: Pick<VideoItem, 'destination_link' | 'website_url'>,
+): string | undefined {
+  const destination = item.destination_link?.trim()
+  const website = item.website_url?.trim()
+
+  if (destination && /brags\.co\.uk\/product\//i.test(destination) && website) return website
+  return destination || website || undefined
+}
+
 export function playbackUrl(item: Pick<VideoItem, 'stream_url' | 'video_url'>): string {
   return item.stream_url?.trim() || item.video_url || ''
 }

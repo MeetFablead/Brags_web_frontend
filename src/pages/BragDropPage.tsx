@@ -1,12 +1,10 @@
-import {
-  CollectionToolbar,
-  type ListingSortOption,
-} from '@/components/catalogue/CollectionToolbar'
+import { CollectionToolbar, type ListingSortOption } from '@/components/catalogue/CollectionToolbar'
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { filterAndSortListings } from '@/lib/filterListings'
 import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
+import { selectLocationQuery } from '@/store/locationSlice'
 import {
   fetchBrowseVideos,
   selectBrowseVideos,
@@ -36,6 +34,9 @@ export function BragDropPage() {
   const rawVideos = useAppSelector(selectBrowseVideos)
   const status = useAppSelector(selectBrowseVideosStatus)
   const error = useAppSelector(selectBrowseVideosError)
+  /* The chosen place, sent so the page is filtered server-side. */
+  const locationQuery = useAppSelector(selectLocationQuery)
+  const locationKey = JSON.stringify(locationQuery)
 
   const [query, setQuery] = useState('')
   const [under20Range, setUnder20Range] = useState<Under20Range>('all')
@@ -44,9 +45,11 @@ export function BragDropPage() {
   const [sort, setSort] = useState<ListingSortOption>('relevance')
 
   useEffect(() => {
-    const promise = dispatch(fetchBrowseVideos({ page: 1, per_page: BRAGDROP_FETCH_LIMIT }))
+    const promise = dispatch(
+      fetchBrowseVideos({ page: 1, per_page: BRAGDROP_FETCH_LIMIT, ...JSON.parse(locationKey) }),
+    )
     return () => promise.abort()
-  }, [dispatch])
+  }, [dispatch, locationKey])
 
   const eligibleItems = useMemo(() => {
     return rawVideos
@@ -109,7 +112,9 @@ export function BragDropPage() {
           <button
             type="button"
             onClick={() =>
-              void dispatch(fetchBrowseVideos({ page: 1, per_page: BRAGDROP_FETCH_LIMIT }))
+              void dispatch(
+                fetchBrowseVideos({ page: 1, per_page: BRAGDROP_FETCH_LIMIT, ...locationQuery }),
+              )
             }
             className="font-semibold underline underline-offset-2"
           >

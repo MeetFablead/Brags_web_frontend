@@ -1,5 +1,5 @@
 import { isGenericBrandName } from '@/api/brands'
-import { playbackUrl, type VideoItem } from '@/api/catalogue'
+import { destinationUrl, playbackUrl, type VideoItem } from '@/api/catalogue'
 import type {
   BusinessSummary,
   GalleryItem,
@@ -84,6 +84,18 @@ export function formatListingPrice(
   }
 }
 
+/**
+ * The detail route for a listing.
+ *
+ * A web card has no player, gallery or Basket, so it has its own screen; the
+ * product page would render an empty shell for one. Use this anywhere a
+ * listing is linked, because a saved item, a seller's own listings and the
+ * search results can all contain either kind.
+ */
+export function listingHref(listing: Pick<Listing, 'id' | 'source'>): string {
+  return listing.source === 'web-card' ? `/web-card/${listing.id}` : `/listing/${listing.id}`
+}
+
 /** A neutral placeholder so a card without media still lays out correctly. */
 export const PLACEHOLDER_IMAGE =
   'data:image/svg+xml;charset=utf-8,' +
@@ -122,6 +134,27 @@ function pickPosterImage(item: VideoItem): string {
   if (isDisplayableImage(item.thumbnail_url)) return item.thumbnail_url
   const usable = item.images?.find((url) => isDisplayableImage(url))
   return usable ?? PLACEHOLDER_IMAGE
+}
+
+/**
+ * Every still the card can swipe through, the poster first.
+ *
+ * Deduplicated, because `thumbnail_url` is usually also the first entry of
+ * `images` and a repeated frame reads as a broken carousel. Returns a single
+ * entry when that is all there is; the card then skips the carousel entirely.
+ */
+function pickGalleryImages(item: VideoItem): string[] {
+  const poster = pickPosterImage(item)
+  const urls = poster === PLACEHOLDER_IMAGE ? [] : [poster]
+
+  for (const url of item.images ?? []) {
+    if (!isDisplayableImage(url)) continue
+    const trimmed = url.trim()
+    if (urls.includes(trimmed)) continue
+    urls.push(trimmed)
+  }
+
+  return urls
 }
 
 /**
@@ -284,6 +317,7 @@ export function videoToListing(item: VideoItem): Listing {
     priceMode,
     currency,
     imageUrl: poster,
+    imageUrls: pickGalleryImages(item),
     posterVideoUrl: pickPosterVideo(item),
     videoUrl: playbackUrl(item) || undefined,
     hasVideo: Boolean(playbackUrl(item)),
@@ -291,13 +325,11 @@ export function videoToListing(item: VideoItem): Listing {
     // Registered listings lead with Add to Basket; web cards hand the consumer
     // straight to the external site (design feedback, item 14).
     cta: isWebCard ? 'website' : 'shop',
-    offer:
-      item.shnoupon_badge?.trim() ||
-      (item.shnoupon_code ? 'SHNOUPON Available' : undefined),
+    offer: item.shnoupon_badge?.trim() || (item.shnoupon_code ? 'SHNOUPON Available' : undefined),
     shnouponCode: item.shnoupon_code || undefined,
     // Where a non-`shop` call to action sends the consumer. Without this the
     // card's "View Website" button has nothing to open.
-    externalUrl: item.destination_link?.trim() || undefined,
+    externalUrl: destinationUrl(item),
     // `website_name` is often just the product title repeated, which would
     // print the heading twice; the domain is the one fact a web card adds.
     subLabel: isWebCard ? domain || item.website_name?.trim() || 'External website' : undefined,
@@ -367,7 +399,7 @@ export function videoToListingDetail(item: VideoItem): ListingDetail {
     // platform handles fulfilment (design feedback, item 14).
     assurances: [],
     cta: item.is_web_card ? 'website' : 'shop',
-    externalUrl: item.destination_link,
+    externalUrl: destinationUrl(item) ?? '',
     phone: (item.phone || item.phone_number || item.telephone)?.trim() || undefined,
     // `has_whatsapp` is the server's own guard: a number may be stored
     // without the business having enabled WhatsApp contact.
