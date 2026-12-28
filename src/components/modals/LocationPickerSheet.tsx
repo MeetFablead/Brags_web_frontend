@@ -11,13 +11,13 @@ import {
   selectLocating,
   selectLocationError,
   selectLocationStatus,
-  selectPopularError,
-  selectPopularLocations,
   selectPopularStatus,
   selectRadiusOptions,
   selectRadiusUnit,
   selectResolvedLocation,
+  selectSearchRadius,
   setLocating,
+  setSearchRadius,
 } from '@/store/locationSlice'
 import { useEffect, useState } from 'react'
 import { FaCheck, FaLocationCrosshairs, FaSpinner, FaTriangleExclamation } from 'react-icons/fa6'
@@ -36,7 +36,6 @@ export function LocationPickerSheet({
   location,
   onLocationChange,
 }: LocationPickerSheetProps) {
-  const [radius, setRadius] = useState<number | null>(null)
   const [postcode, setPostcode] = useState('')
 
   const dispatch = useAppDispatch()
@@ -44,23 +43,35 @@ export function LocationPickerSheet({
   const status = useAppSelector(selectLocationStatus)
   const error = useAppSelector(selectLocationError)
   const locating = useAppSelector(selectLocating)
-  const popular = useAppSelector(selectPopularLocations)
   const radiusOptions = useAppSelector(selectRadiusOptions)
   const radiusUnit = useAppSelector(selectRadiusUnit)
+  const radiusMiles = useAppSelector(selectSearchRadius)
   const popularStatus = useAppSelector(selectPopularStatus)
-  const popularError = useAppSelector(selectPopularError)
   const busy = status === 'loading' || locating
 
-  // The towns and radius choices are CMS-managed, so they are fetched rather
-  // than hard-coded. Loaded when the sheet opens, and only once.
+  // The radius choices are CMS-managed, so they are fetched rather than
+  // hard-coded. Loaded when the sheet opens, and only once.
   useEffect(() => {
     if (!open || popularStatus !== 'idle') return
     const promise = dispatch(loadPopularLocations())
     return () => promise.abort()
   }, [open, popularStatus, dispatch])
 
-  // Falls back to the second option, matching the old default of 10 miles.
-  const activeRadius = radius ?? radiusOptions[1] ?? radiusOptions[0] ?? null
+  // Falls back to the second option, matching the design's default of 10 miles.
+  const activeRadius = radiusMiles ?? radiusOptions[1] ?? radiusOptions[0] ?? null
+
+  /** UK-wide and worldwide searches are not bounded by a distance. */
+  const radiusApplies = location !== 'UK-Wide' && location !== 'Worldwide'
+
+  /** The place the radius is measured from, for the hint under the buttons. */
+  const radiusAnchor =
+    resolved && status === 'succeeded'
+      ? shortLocationLabel(resolved)
+      : location === 'Near Me'
+        ? 'you'
+        : radiusApplies
+          ? location
+          : null
 
   const choose = (value: string) => {
     onLocationChange(value)
@@ -205,7 +216,7 @@ export function LocationPickerSheet({
             <button
               key={option}
               type="button"
-              onClick={() => setRadius(option)}
+              onClick={() => dispatch(setSearchRadius(option))}
               aria-pressed={activeRadius === option}
               className={cn(
                 'rounded-full px-3 py-1.5 text-[12px] font-semibold transition',
@@ -218,55 +229,15 @@ export function LocationPickerSheet({
             </button>
           ))}
         </div>
+
+        <p className="mt-2 text-[12px] text-slate-500" data-testid="radius-hint">
+          {activeRadius === null
+            ? 'Choose how far to search.'
+            : radiusAnchor !== null
+              ? `Showing stores within ${activeRadius} ${radiusUnit} of ${radiusAnchor}.`
+              : `Showing stores within ${activeRadius} ${radiusUnit} once you choose a place.`}
+        </p>
       </fieldset>
-
-      {(popular.length > 0 || popularStatus === 'loading' || popularError !== null) && (
-        <section className="mt-5 border-t border-slate-200 pt-4">
-          <p className="text-[13px] font-semibold text-slate-700">Popular locations</p>
-
-          {popularError !== null ? (
-            <div
-              role="alert"
-              className="mt-2 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700"
-            >
-              <span className="flex-1">{popularError}</span>
-              <button
-                type="button"
-                onClick={() => void dispatch(loadPopularLocations())}
-                className="font-semibold underline underline-offset-2"
-              >
-                Try again
-              </button>
-            </div>
-          ) : popular.length === 0 ? (
-            <div className="mt-2 flex flex-wrap gap-2" aria-hidden="true">
-              {Array.from({ length: 6 }, (_, index) => (
-                <span key={index} className="h-7 w-20 animate-pulse rounded-full bg-slate-200" />
-              ))}
-            </div>
-          ) : (
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {popular.map((town) => (
-                <li key={town.slug}>
-                  <button
-                    type="button"
-                    onClick={() => choose(town.name)}
-                    aria-pressed={location === town.name}
-                    className={cn(
-                      'rounded-full px-3 py-1.5 text-[12px] font-semibold transition',
-                      location === town.name
-                        ? 'bg-navy-700 text-white'
-                        : 'bg-tile text-navy-800 hover:bg-tile-hover',
-                    )}
-                  >
-                    {town.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
 
       <ul className="mt-5 space-y-1 border-t border-slate-200 pt-4">
         {searchLocations.map((option) => (

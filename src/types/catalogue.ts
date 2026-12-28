@@ -105,6 +105,14 @@ export interface ListingDetail {
   cta: CallToAction
   /** The business's own site, opened by the external CTA. */
   externalUrl: string
+  /**
+   * Ways to reach the business directly about this listing. Each is omitted
+   * when the business published nothing for it — none is guaranteed, and
+   * `externalUrl` itself is now optional on the publishing side.
+   *
+   * `phone` is a bare number; the caller builds the `tel:` target.
+   * `whatsappUrl` is a ready-made `https://wa.me/...` link.
+   */
   phone?: string
   whatsappUrl?: string
   reviewsUrl?: string

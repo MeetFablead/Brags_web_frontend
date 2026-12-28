@@ -300,7 +300,7 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
             <div className="mt-3 flex flex-wrap gap-2">
               {listing.phone && (
                 <a
-                  href={`tel:${listing.phone}`}
+                  href={`tel:${listing.phone.replace(/[^\d+]/g, '')}`}
                   className="bg-tile text-navy-800 hover:bg-tile-hover flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-semibold transition"
                 >
                   <FaPhone className="text-accent-500 h-3 w-3" aria-hidden="true" />

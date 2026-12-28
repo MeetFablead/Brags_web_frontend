@@ -18,6 +18,8 @@ export interface Brand {
   video_count: number
   bio: string
   is_followed: boolean
+  /** True on the system catch-all brand, which is normally filtered out. */
+  is_system_generic?: boolean
   /** "2026-12-25 10:54:23" — a space, not an ISO "T". */
   date_created: string
   brand_post_id: number
@@ -47,6 +49,11 @@ export interface BrandsResponse {
 export interface BrandsParams {
   page?: number
   per_page?: number
+  /**
+   * Include the system `Generic` brand, which the server now hides by default.
+   * It is a catch-all bucket, not a storefront, so the UI never asks for it.
+   */
+  include_generic?: 1
 }
 
 /**
@@ -159,6 +166,7 @@ export interface BrandSeller {
   listing_count?: number
   video_count?: number
   shnoupon_count?: number
+  location?: string
   /** The other storefronts this seller publishes under. */
   brands?: { id?: number; brand_id?: number; store_name?: string; name?: string }[]
   approved_brands?: { id?: number; brand_id?: number; store_name?: string; name?: string }[]
@@ -173,17 +181,6 @@ export interface BrandDetailResponse {
   data?: Brand
 }
 
-export interface FollowResponse {
-  status?: 'success' | 'error'
-  code?: string
-  message?: string
-  data?: {
-    brand_id?: number
-    is_followed?: boolean
-    follower_count?: number
-  }
-}
-
 export async function fetchBrandById(brandId: string | number, signal?: AbortSignal) {
   const { data } = await apiClient.get<BrandDetailResponse>(
     `customer/brands/${encodeURIComponent(String(brandId))}`,
@@ -194,22 +191,6 @@ export async function fetchBrandById(brandId: string | number, signal?: AbortSig
 
 export async function fetchFollowedBrands(signal?: AbortSignal) {
   const { data } = await apiClient.get<BrandsResponse>('customer/brands/followed', { signal })
-  return data
-}
-
-export async function followBrandApi(brandId: string | number) {
-  const id = Number(brandId)
-  const { data } = await apiClient.post<FollowResponse>('customer/brands/follow', {
-    brand_id: Number.isFinite(id) ? id : brandId,
-  })
-  return data
-}
-
-export async function unfollowBrandApi(brandId: string | number) {
-  const id = Number(brandId)
-  const { data } = await apiClient.post<FollowResponse>('customer/brands/unfollow', {
-    brand_id: Number.isFinite(id) ? id : brandId,
-  })
   return data
 }
 
@@ -235,6 +216,140 @@ export function sellerDisplayName(seller: BrandSeller | undefined): string | und
     seller?.name ?? seller?.seller_name ?? seller?.display_name ?? seller?.store_name ?? undefined
   const trimmed = name?.trim()
   return trimmed ? trimmed : undefined
+}
+
+/** What a follow or unfollow reports back. */
+export interface FollowState {
+  id?: number
+  brand_id?: number
+  seller_id?: number
+  is_followed?: boolean
+  is_saved?: boolean
+  follower_count?: number
+}
+
+export interface FollowResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+  data?: FollowState
+}
+
+/**
+ * Which id the follow is addressed by.
+ *
+ * The server keeps `followed_brands` and `saved_sellers` in step, so either
+ * route produces the same state; the caller simply uses whichever id it holds.
+ */
+export type FollowTarget = 'brands' | 'sellers'
+
+/**
+ * Follows a business.
+ *
+ * Requires a bearer token. The response carries the authoritative
+ * `follower_count`, so the caller should adopt it rather than keep counting
+ * locally — two tabs, or a follow from the app, would otherwise drift.
+ */
+export async function followBusiness(
+  id: string | number,
+  target: FollowTarget = 'brands',
+  signal?: AbortSignal,
+) {
+  const { data } = await apiClient.post<FollowResponse>(
+    `customer/${target}/${encodeURIComponent(String(id))}/follow`,
+    {},
+    { signal },
+  )
+  return data
+}
+
+/** Unfollows a business. Same routes as {@link followBusiness}, with DELETE. */
+export async function unfollowBusiness(
+  id: string | number,
+  target: FollowTarget = 'brands',
+  signal?: AbortSignal,
+) {
+  const { data } = await apiClient.delete<FollowResponse>(
+    `customer/${target}/${encodeURIComponent(String(id))}/follow`,
+    { signal },
+  )
+  return data
+}
+
+/**
+ * An approved, registered business.
+ *
+ * ⚠ Distinct from {@link Brand}: a brand is a storefront label, a business is
+ * the registered trader behind it. Contact details live here, and several are
+ * duplicated under more than one key (`phone`/`phone_number`/`telephone`).
+ */
+export interface Business {
+  id: number
+  seller_id: number
+  brand_id: number
+  store_name: string
+  location: string
+  avatar: string
+  logo_url: string
+  listing_count: number
+  phone?: string
+  phone_number?: string
+  telephone?: string
+  whatsapp_number?: string
+  whatsapp_url?: string
+  website?: string
+  website_url?: string
+  product_reviews_link?: string
+  is_followed: boolean
+  followers?: number
+  follower_count?: number
+  saved_count?: number
+  bio?: string
+}
+
+export interface BusinessesResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+  /** Tolerated shapes: `{ items }`, `{ businesses }`, or a bare array. */
+  data?: unknown
+}
+
+/**
+ * Registered businesses, with contact details.
+ *
+ * Unlike `customer/brands` this never includes the system `Generic` brand, and
+ * it carries the phone, WhatsApp and website fields the brand list omits.
+ */
+export async function fetchBusinesses(params: BrandsParams = {}, signal?: AbortSignal) {
+  const { data } = await apiClient.get<BusinessesResponse>('customer/businesses', {
+    params,
+    signal,
+  })
+  return data
+}
+
+/** Reads the business list out of whichever key the API used. */
+export function businessesFrom(res: BusinessesResponse | undefined): Business[] {
+  const data = res?.data
+  if (Array.isArray(data)) return data as Business[]
+  const page = data as { items?: unknown[]; businesses?: unknown[] } | undefined
+  if (Array.isArray(page?.items)) return page.items as Business[]
+  if (Array.isArray(page?.businesses)) return page.businesses as Business[]
+  return []
+}
+
+/** The first non-empty phone number, whichever key carries it. */
+export function businessPhone(business: Pick<Business, 'phone' | 'phone_number' | 'telephone'>) {
+  const value =
+    business.phone?.trim() || business.phone_number?.trim() || business.telephone?.trim()
+  return value || undefined
+}
+
+/** The first non-empty website URL, whichever key carries it. */
+export function businessWebsite(business: Pick<Business, 'website' | 'website_url'>) {
+  const value = business.website?.trim() || business.website_url?.trim()
+  return value || undefined
 }
 
 /** One option in the "Report a Seller" dropdown. */

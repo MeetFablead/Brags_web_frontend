@@ -1,4 +1,4 @@
-import type { VideoItem } from '@/api/catalogue'
+import { playbackUrl, type VideoItem } from '@/api/catalogue'
 import type {
   BusinessSummary,
   GalleryItem,
@@ -132,7 +132,9 @@ function pickPosterVideo(item: VideoItem): string | undefined {
   if (pickPosterImage(item) !== PLACEHOLDER_IMAGE) return undefined
 
   const candidate =
-    item.video_url ||
+    // The streaming endpoint serves ranges, so `preload="metadata"` fetches a
+    // few KB rather than the head of the whole file.
+    playbackUrl(item) ||
     item.thumbnail_url ||
     item.images?.find((url) => typeof url === 'string' && url.trim() !== '')
 
@@ -257,8 +259,8 @@ export function videoToListing(item: VideoItem): Listing {
     currency,
     imageUrl: poster,
     posterVideoUrl: pickPosterVideo(item),
-    videoUrl: item.video_url || undefined,
-    hasVideo: Boolean(item.video_url),
+    videoUrl: playbackUrl(item) || undefined,
+    hasVideo: Boolean(playbackUrl(item)),
     source: isWebCard ? 'web-card' : 'business',
     // Registered listings lead with Add to Basket; web cards hand the consumer
     // straight to the external site (design feedback, item 14).
@@ -284,12 +286,13 @@ export function videoToListing(item: VideoItem): Listing {
 function buildGallery(item: VideoItem): GalleryItem[] {
   const gallery: GalleryItem[] = []
 
-  if (item.video_url) {
+  const stream = playbackUrl(item)
+  if (stream) {
     gallery.push({
       id: `${item.id}-video`,
       imageUrl: pickPosterImage(item),
       posterVideoUrl: pickPosterVideo(item),
-      videoUrl: item.video_url,
+      videoUrl: stream,
       isVideo: true,
     })
   }
@@ -336,6 +339,8 @@ export function videoToListingDetail(item: VideoItem): ListingDetail {
     cta: item.is_web_card ? 'website' : 'shop',
     externalUrl: item.destination_link,
     phone: (item.phone || item.phone_number || item.telephone)?.trim() || undefined,
+    // `has_whatsapp` is the server's own guard: a number may be stored
+    // without the business having enabled WhatsApp contact.
     whatsappUrl: item.has_whatsapp ? item.whatsapp_url?.trim() || undefined : undefined,
     reviewsUrl: item.product_reviews_link?.trim() || undefined,
     description: item.description || item.caption || '',

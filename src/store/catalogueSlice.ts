@@ -1,5 +1,6 @@
 import {
   aiSearch,
+  aiWebSearch,
   fetchCategoryById,
   fetchSearchSuggestions,
   fetchCategoryTree,
@@ -9,6 +10,7 @@ import {
   searchVideos,
   type AiAppliedFilters,
   type AiSearchPayload,
+  type SearchFacet,
   type SearchSuggestionsData,
   type SearchBrand,
   type VideoSearchParams,
@@ -94,6 +96,13 @@ interface CatalogueState {
   aiPages: number
   aiStatus: RequestStatus
   aiError: string | null
+  /** Category refinements the server offered for this search. */
+  aiFacets: SearchFacet[]
+  /**
+   * External web cards, fetched separately from the registered results so the
+   * slow half of the search cannot hold up the fast half.
+   */
+  aiWebStatus: RequestStatus
 
   /** Header type-ahead (`search/suggestions`). */
   suggestTerms: string[]
@@ -149,6 +158,8 @@ const initialState: CatalogueState = {
   aiPages: 0,
   aiStatus: 'idle',
   aiError: null,
+  aiFacets: [],
+  aiWebStatus: 'idle',
 
   suggestTerms: [],
   suggestCategories: [],
@@ -318,7 +329,12 @@ export const fetchCategoryVideos = createAsyncThunk<
  */
 const BUSINESS_FEED_PER_PAGE = 100
 
-/** The listings the businesses row is built from. */
+/**
+ * The listings the businesses row is built from.
+ *
+ * A wide slice of the general feed. Listings scoped to one brand come from
+ * {@link fetchBrandVideos}, which asks the server to filter by `brand_id`.
+ */
 export const fetchBusinessFeed = createAsyncThunk<VideoItem[], void, { rejectValue: string }>(
   'catalogue/fetchBusinessFeed',
   async (_, { rejectWithValue, signal }) => {
@@ -387,6 +403,7 @@ export interface AiSearchResult {
   webCards: VideoItem[]
   suggestions: string[]
   appliedFilters: AiAppliedFilters | null
+  facets: SearchFacet[]
   total: number
   page: number
   pages: number
@@ -414,12 +431,34 @@ export const runAiSearch = createAsyncThunk<
       webCards: res.external_web_cards ?? [],
       suggestions: res.suggested_searches ?? [],
       appliedFilters: res.applied_filters ?? null,
+      facets: res.facets ?? [],
       total: res.total ?? 0,
       page: res.page ?? payload.page ?? 1,
       pages: res.pages ?? 0,
     }
   } catch (error) {
     return rejectWithValue(getApiErrorMessage(error, 'Unable to search right now.'))
+  }
+})
+
+/**
+ * External web cards, fetched after the registered results are on screen.
+ *
+ * Deliberately never rejects with a message the user sees: the results they
+ * came for have already rendered, so an error here should cost them nothing
+ * more than the absence of a few extra cards.
+ */
+export const runAiWebSearch = createAsyncThunk<
+  VideoItem[],
+  { query: string; limit?: number },
+  { rejectValue: string }
+>('catalogue/aiWebSearch', async ({ query, limit }, { rejectWithValue, signal }) => {
+  try {
+    const res = await aiWebSearch(query, limit, signal)
+    if (res.status === 'error') return rejectWithValue(res.message ?? 'No web results.')
+    return res.external_web_cards ?? []
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error, 'No web results.'))
   }
 })
 
@@ -644,13 +683,21 @@ const catalogueSlice = createSlice({
       .addCase(runAiSearch.pending, (state) => {
         state.aiStatus = 'loading'
         state.aiError = null
+        // Cards from the previous query must not sit under the new one while
+        // its own web request is still in flight.
+        state.aiWebCards = []
+        state.aiWebStatus = 'idle'
       })
       .addCase(runAiSearch.fulfilled, (state, action) => {
         state.aiStatus = 'succeeded'
         state.aiError = null
         state.videoSearchQuery = action.payload.query
         state.aiRegistered = action.payload.registered
-        state.aiWebCards = action.payload.webCards
+        state.aiFacets = action.payload.facets
+        // When the web half was deferred the response carries no cards; the
+        // separate request fills them in, so an empty list is not written over
+        // whatever it may have already delivered.
+        if (action.payload.webCards.length > 0) state.aiWebCards = action.payload.webCards
         state.aiSuggestions = action.payload.suggestions
         state.aiAppliedFilters = action.payload.appliedFilters
         state.aiTotal = action.payload.total
@@ -663,7 +710,22 @@ const catalogueSlice = createSlice({
         state.aiError = action.payload ?? 'Unable to search right now.'
         state.aiRegistered = []
         state.aiWebCards = []
+        state.aiFacets = []
         // Suggestions survive a failure: they are the only way forward.
+      })
+
+      .addCase(runAiWebSearch.pending, (state) => {
+        state.aiWebStatus = 'loading'
+      })
+      .addCase(runAiWebSearch.fulfilled, (state, action) => {
+        state.aiWebStatus = 'succeeded'
+        state.aiWebCards = action.payload
+      })
+      .addCase(runAiWebSearch.rejected, (state, action) => {
+        if (action.meta.aborted) return
+        // No error surfaces: the registered results are already on screen and
+        // the web cards are an extra, not the answer.
+        state.aiWebStatus = 'failed'
       })
   },
 })
@@ -715,6 +777,8 @@ export const selectSuggestError = (state: RootState) => state.catalogue.suggestE
 export const selectAiRegistered = (state: RootState) => state.catalogue.aiRegistered
 export const selectAiWebCards = (state: RootState) => state.catalogue.aiWebCards
 export const selectAiSuggestions = (state: RootState) => state.catalogue.aiSuggestions
+export const selectAiFacets = (state: RootState) => state.catalogue.aiFacets
+export const selectAiWebStatus = (state: RootState) => state.catalogue.aiWebStatus
 export const selectAiAppliedFilters = (state: RootState) => state.catalogue.aiAppliedFilters
 export const selectAiTotal = (state: RootState) => state.catalogue.aiTotal
 export const selectAiPages = (state: RootState) => state.catalogue.aiPages

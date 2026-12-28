@@ -1,4 +1,4 @@
-import type { Brand, BrandSeller, SellerOption } from '@/api/brands'
+import type { Brand, BrandSeller, FollowTarget, SellerOption } from '@/api/brands'
 import {
   brandsFrom,
   fetchBrandById,
@@ -7,11 +7,11 @@ import {
   fetchFollowedBrands,
   fetchPublicBrands,
   fetchSellersList,
-  followBrandApi,
+  followBusiness,
   hasMoreBrands,
   isTruncatedBrandsPage,
   sellerOptionsFrom,
-  unfollowBrandApi,
+  unfollowBusiness,
 } from '@/api/brands'
 import { getApiErrorMessage } from '@/api/client'
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
@@ -154,29 +154,52 @@ export const loadFollowedBrands = createAsyncThunk<Brand[], void, { rejectValue:
   },
 )
 
+export interface ToggleFollowArg {
+  /** The id the profile is addressed by — a brand id unless `target` says otherwise. */
+  brandId: string
+  /** What the button currently shows, so the thunk knows which way to move. */
+  currentlyFollowed: boolean
+  /** `sellers` addresses the same business by its seller id instead. */
+  target?: FollowTarget
+}
+
+/**
+ * Follows or unfollows a business.
+ *
+ * The server's own `follower_count` is adopted rather than adjusted locally:
+ * the same account may have followed from the app or another tab, and a count
+ * nudged by one from a stale base would then be wrong on screen.
+ */
 export const toggleFollowBrand = createAsyncThunk<
   { brandId: string; isFollowed: boolean; followerCount?: number },
-  { brandId: string; currentlyFollowed: boolean },
+  ToggleFollowArg,
   { rejectValue: string }
->('brands/toggleFollowBrand', async ({ brandId, currentlyFollowed }, { rejectWithValue }) => {
-  try {
-    const res = currentlyFollowed
-      ? await unfollowBrandApi(brandId)
-      : await followBrandApi(brandId)
-    if (res?.status === 'error') {
-      return rejectWithValue(res.message ?? 'Could not update follow status. Please try again.')
+>(
+  'brands/toggleFollowBrand',
+  async ({ brandId, currentlyFollowed, target = 'brands' }, { rejectWithValue, signal }) => {
+    try {
+      const res = currentlyFollowed
+        ? await unfollowBusiness(brandId, target, signal)
+        : await followBusiness(brandId, target, signal)
+
+      if (res?.status === 'error') {
+        return rejectWithValue(res.message ?? 'Could not update follow status. Please try again.')
+      }
+
+      return {
+        brandId,
+        // The server is the authority, but it does not always echo the flag
+        // back; the requested state is the fallback.
+        isFollowed: res.data?.is_followed ?? res.data?.is_saved ?? !currentlyFollowed,
+        followerCount: res.data?.follower_count,
+      }
+    } catch (error) {
+      return rejectWithValue(
+        getApiErrorMessage(error, 'Could not update follow status. Please try again.'),
+      )
     }
-    return {
-      brandId,
-      isFollowed: res.data?.is_followed ?? !currentlyFollowed,
-      followerCount: res.data?.follower_count,
-    }
-  } catch (error) {
-    return rejectWithValue(
-      getApiErrorMessage(error, 'Could not update follow status. Please try again.'),
-    )
-  }
-})
+  },
+)
 
 /** Options for the report dropdown. Requires a signed-in customer. */
 export const loadSellerOptions = createAsyncThunk<SellerOption[], void, { rejectValue: string }>(
@@ -280,9 +303,7 @@ const brandsSlice = createSlice({
           )
         }
         if (state.sellers[brandId]) {
-          state.sellers[brandId].follower_count = updateCount(
-            state.sellers[brandId].follower_count,
-          )
+          state.sellers[brandId].follower_count = updateCount(state.sellers[brandId].follower_count)
         }
         if (!isFollowed) {
           state.followedBrands = state.followedBrands.filter((b) => String(b.brand_id) !== brandId)
@@ -295,8 +316,7 @@ const brandsSlice = createSlice({
       })
       .addCase(toggleFollowBrand.rejected, (state, action) => {
         state.followStatus[action.meta.arg.brandId] = 'failed'
-        state.followError =
-          action.payload ?? 'Could not update follow status. Please try again.'
+        state.followError = action.payload ?? 'Could not update follow status. Please try again.'
       })
   },
 })
@@ -322,3 +342,22 @@ export const selectFollowedBrands = (state: RootState) => state.brands.followedB
 export const selectFollowBusy = (brandId: string) => (state: RootState) =>
   state.brands.followStatus[brandId] === 'loading'
 export const selectFollowError = (state: RootState) => state.brands.followError
+
+/**
+ * Whether a business is followed.
+ *
+ * Reads the brand profile first, then the list row, then the followed list, so
+ * the button is correct after a follow and on a cold load of any of the three.
+ */
+export const selectIsFollowed = (brandId: string) => (state: RootState) => {
+  const profile = state.brands.profiles[brandId]
+  if (profile) return profile.is_followed
+  const brand = state.brands.items.find((item) => String(item.brand_id) === brandId)
+  if (brand) return brand.is_followed
+  return state.brands.followedBrands.some((item) => String(item.brand_id) === brandId)
+}
+
+/** The follower count, from whichever record the last response updated. */
+export const selectFollowerCount = (brandId: string) => (state: RootState) =>
+  state.brands.profiles[brandId]?.follower_count ??
+  state.brands.items.find((item) => String(item.brand_id) === brandId)?.follower_count
