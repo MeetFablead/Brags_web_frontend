@@ -54,6 +54,9 @@ export interface OurStoryBannerContent {
   description?: string
   cta_label?: string
   cta_url?: string
+  /** Empty on staging; the bundled shopfront photograph is the fallback. */
+  image_url?: string
+  image_alt?: string
 }
 
 export interface RegistrationPromptContent {

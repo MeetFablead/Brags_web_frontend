@@ -1,7 +1,7 @@
 import type { Coupon } from '@/api/coupons'
 import { findCouponByCode, formatCouponValue, isCouponRedeemable } from '@/api/coupons'
 import type { VideoItem } from '@/api/catalogue'
-import { hasSeller, videoToListing } from '@/lib/videoListing'
+import { isRegisteredListing, videoToListing } from '@/lib/videoListing'
 import type { Listing } from '@/types/catalogue'
 
 export interface ShnouponEntry {
@@ -24,8 +24,8 @@ export interface ShnouponEntry {
  */
 export function feedToShnouponEntries(items: VideoItem[], coupons: Coupon[]): ShnouponEntry[] {
   return items
-    .filter(hasSeller)
-    .filter((item) => item.shnoupon_code.trim().length > 0)
+    .filter(isRegisteredListing)
+    .filter((item) => (item.shnoupon_code ?? '').trim().length > 0)
     .map((item) => {
       const coupon = findCouponByCode(coupons, item.shnoupon_code)
       const value =

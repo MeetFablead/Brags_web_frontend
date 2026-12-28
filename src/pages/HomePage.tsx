@@ -25,8 +25,21 @@ import {
 } from '@/store/recentlyViewedSlice'
 import { useEffect, useMemo } from 'react'
 
-/** Cards in the featured row; the feed is paged, the homepage shows one row. */
-const FEATURED_PER_PAGE = 12
+/** Cards shown in the featured row; the feed is paged, the homepage shows one row. */
+const FEATURED_ROW_SIZE = 12
+
+/**
+ * How many feed rows to ask for to fill that row.
+ *
+ * Deliberately much larger than the row itself. The feed is ordered
+ * newest-first and mixes external web cards in with real listings; the cards
+ * have no seller, so `hasSeller` drops them from the product rows. On staging
+ * they outnumber real listings roughly 45:1, so a page of 12 came back as 12
+ * web cards and the row rendered empty. `customer/videos` offers no flag to
+ * exclude them (`is_web_card`, `registered_only` and the like are all ignored),
+ * so the only lever here is to over-fetch and filter. 50 is the server's cap.
+ */
+const FEATURED_FETCH_SIZE = 50
 
 export function HomePage() {
   const dispatch = useAppDispatch()
@@ -44,7 +57,7 @@ export function HomePage() {
   // The feed outlives this page, so it is only fetched when nothing is cached.
   useEffect(() => {
     if (videosStatus === 'idle') {
-      void dispatch(fetchVideos({ page: 1, per_page: FEATURED_PER_PAGE }))
+      void dispatch(fetchVideos({ page: 1, per_page: FEATURED_FETCH_SIZE }))
     }
   }, [dispatch, videosStatus])
 
@@ -57,7 +70,10 @@ export function HomePage() {
 
   // External web cards carry no seller, so they are left out of the product
   // rows; they still reach consumers through search.
-  const featured = useMemo(() => videos.filter(hasSeller).map(videoToListing), [videos])
+  const featured = useMemo(
+    () => videos.filter(hasSeller).slice(0, FEATURED_ROW_SIZE).map(videoToListing),
+    [videos],
+  )
 
   return (
     <div className="mx-auto flex max-w-[1280px] flex-col gap-10 px-4 pt-2.5 pb-10">
@@ -78,7 +94,7 @@ export function HomePage() {
         loading={videosStatus === 'loading'}
         error={videosError}
         onRetry={() => {
-          void dispatch(fetchVideos({ page: 1, per_page: FEATURED_PER_PAGE }))
+          void dispatch(fetchVideos({ page: 1, per_page: FEATURED_FETCH_SIZE }))
         }}
         emptyMessage="No discoveries to show just yet. Check back soon."
       />
