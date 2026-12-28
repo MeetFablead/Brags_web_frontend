@@ -21,6 +21,21 @@ export function HeroBanner() {
     setWynQuery(transcript)
     submitWyn(transcript)
   })
+
+  if (hero?.visible === false) return null
+
+  const img0 = {
+    url: hero?.images?.[0]?.url?.trim() || heroImages.headphones,
+    alt: hero?.images?.[0]?.alt?.trim() || 'Discover local products on Brags',
+  }
+  const img1 = {
+    url: hero?.images?.[1]?.url?.trim() || heroImages.coast,
+    alt: hero?.images?.[1]?.alt?.trim() || 'Book trusted services near you',
+  }
+  const img2 = {
+    url: hero?.images?.[2]?.url?.trim() || heroImages.food,
+    alt: hero?.images?.[2]?.alt?.trim() || 'Save with exclusive Shnoupon offers',
+  }
   return (
     <section className="bg-navy-800 relative overflow-hidden rounded-xl">
       {/* Image strip */}
@@ -28,8 +43,8 @@ export function HeroBanner() {
         {/* The two side photos are dropped on phones so the headline keeps its width */}
         <div className="relative w-full shrink-0 sm:w-[56%]">
           <img
-            src={heroImages.headphones}
-            alt=""
+            src={img0.url}
+            alt={img0.alt}
             className="h-full w-full object-cover object-right"
           />
           {/* Navy wash so the headline stays legible over the photo */}
@@ -37,11 +52,11 @@ export function HeroBanner() {
         </div>
 
         <div className="hidden w-[20%] shrink-0 sm:block">
-          <img src={heroImages.coast} alt="" className="h-full w-full object-cover" />
+          <img src={img1.url} alt={img1.alt} className="h-full w-full object-cover" />
         </div>
 
         <div className="hidden w-[24%] shrink-0 sm:block">
-          <img src={heroImages.food} alt="" className="h-full w-full object-cover" />
+          <img src={img2.url} alt={img2.alt} className="h-full w-full object-cover" />
         </div>
       </div>
 

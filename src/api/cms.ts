@@ -98,8 +98,18 @@ export interface HomepageContent {
       local_businesses?: SectionHeadingConfig
     }
     promo_banners?: {
-      for_businesses?: PromoBannerItem & { visible?: boolean; subtitle?: string }
-      free_to_join?: PromoBannerItem & { visible?: boolean; subtitle?: string }
+      for_businesses?: PromoBannerItem & {
+        visible?: boolean
+        subtitle?: string
+        image_url?: string
+        image_alt?: string
+      }
+      free_to_join?: PromoBannerItem & {
+        visible?: boolean
+        subtitle?: string
+        image_url?: string
+        image_alt?: string
+      }
     }
     how_brags_works?: {
       visible?: boolean
@@ -108,11 +118,15 @@ export interface HomepageContent {
       steps?: HowItWorksStep[]
     }
     our_story_banner?: OurStoryBannerContent & { visible?: boolean }
+    daily_brag_banner?: OurStoryBannerContent & { subtitle?: string; visible?: boolean }
+    bragdrop_banner?: OurStoryBannerContent & { subtitle?: string; visible?: boolean }
     registration_prompt?: RegistrationPromptContent & {
       visible?: boolean
       bullets?: string[]
       primary_cta_url?: string
       secondary_cta_url?: string
+      image_url?: string
+      image_alt?: string
     }
     newsletter_strip?: NewsletterContent & { visible?: boolean; button_label?: string }
   }

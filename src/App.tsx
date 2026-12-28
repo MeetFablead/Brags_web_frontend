@@ -45,6 +45,7 @@ function App() {
         <Route path="/listing/:id" element={<ListingPage />} />
         <Route path="/category/:slug" element={<CategoryPage />} />
         <Route path="/browse/:type" element={<BrowsePage />} />
+        <Route path="/discover" element={<BrowsePage />} />
         <Route path="/businesses" element={<BusinessesPage />} />
         {/* The app names this route /local-businesses; both reach the same page. */}
         <Route path="/local-businesses" element={<BusinessesPage />} />
@@ -52,6 +53,7 @@ function App() {
         <Route path="/business/:id" element={<BusinessProfilePage />} />
         <Route path="/shnoupons" element={<ShnouponsPage />} />
         <Route path="/brag-drop" element={<BragDropPage />} />
+        <Route path="/bragdrop" element={<BragDropPage />} />
         <Route path="/daily-brag" element={<DailyBragPage />} />
         <Route path="/daily-brag/:slug" element={<DailyBragArticlePage />} />
         <Route path="/explore-shnoup" element={<ExploreShnoupPage />} />

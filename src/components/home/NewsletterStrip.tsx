@@ -27,9 +27,7 @@ export function NewsletterStrip() {
   const copy = homepage?.sections?.newsletter_strip ?? homepage?.newsletter
   if (homepage?.sections?.newsletter_strip?.visible === false) return null
 
-  const rawTitle = copy?.title?.trim()
-  const title =
-    !rawTitle || /^never miss an offer/i.test(rawTitle) ? DEFAULT_TITLE : rawTitle
+  const title = copy?.title?.trim() || DEFAULT_TITLE
   const subtitle = copy?.subtitle?.trim() || DEFAULT_SUBTITLE
   const unsubscribeNote = copy?.unsubscribe_note?.trim() || 'Unsubscribe at any time.'
   const consentText =

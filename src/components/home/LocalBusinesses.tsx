@@ -4,6 +4,7 @@ import { SectionHeading } from '@/components/home/SectionHeading'
 import { PLACEHOLDER_IMAGE } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
+import { selectHomepageContent } from '@/store/cmsSlice'
 import { isBroadLocation, selectSelectedLocation } from '@/store/locationSlice'
 import {
   loadBrands,
@@ -32,9 +33,17 @@ export function LocalBusinesses() {
   const error = useAppSelector(selectBrandsError)
   const signedIn = useAppSelector(selectIsAuthenticated)
   const selectedLocation = useAppSelector(selectSelectedLocation)
-  const sectionTitle = isBroadLocation(selectedLocation)
-    ? 'Explore businesses'
-    : 'Local businesses'
+  const cmsHeading =
+    useAppSelector(selectHomepageContent)?.sections?.section_headings?.local_businesses
+  const rawCmsTitle = cmsHeading?.title?.trim()
+  const sectionTitle =
+    rawCmsTitle && !/^local businesses$/i.test(rawCmsTitle)
+      ? rawCmsTitle
+      : isBroadLocation(selectedLocation)
+        ? 'Explore businesses'
+        : 'Local businesses'
+  const actionLabel = cmsHeading?.link_label?.trim() || 'View all'
+  const actionTo = cmsHeading?.link_url?.trim() || '/businesses'
 
   // See BusinessesPage: the route depends on whether there is a token.
   useEffect(() => {
@@ -45,8 +54,8 @@ export function LocalBusinesses() {
   const visible = brands.slice(0, MAX_CARDS)
   const loading = status === 'loading' || status === 'idle'
 
-  // An empty row says nothing useful, so the section stands down entirely
-  // rather than showing a heading over nothing.
+  // An empty row or CMS visibility=false stands down the section.
+  if (cmsHeading?.visible === false) return null
   if (!loading && !error && visible.length === 0) return null
 
   return (
@@ -54,8 +63,8 @@ export function LocalBusinesses() {
       <SectionHeading
         id="local-businesses"
         title={sectionTitle}
-        actionLabel="View all"
-        actionTo="/businesses"
+        actionLabel={actionLabel}
+        actionTo={actionTo}
       />
 
       {error && (

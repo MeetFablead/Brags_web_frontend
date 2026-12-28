@@ -14,6 +14,8 @@ export function OurStoryBanner() {
   const description = story?.description ?? 'Our family beginnings, the journey so far and what’s next.'
   const ctaLabel = story?.cta_label ?? 'Read Our Story'
   const ctaUrl = story?.cta_url ?? '/our-story'
+  const imageUrl = story?.image_url?.trim() || shopfront
+  const imageAlt = story?.image_alt?.trim() || title
 
   return (
     <section aria-labelledby="our-story-banner">
@@ -23,8 +25,8 @@ export function OurStoryBanner() {
         className="hover:border-accent-400 flex items-stretch overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition sm:hidden"
       >
         <img
-          src={shopfront}
-          alt={title}
+          src={imageUrl}
+          alt={imageAlt}
           loading="lazy"
           className="w-28 shrink-0 object-cover"
         />
@@ -46,9 +48,8 @@ export function OurStoryBanner() {
       {/* Desktop / tablet hero-style story banner */}
       <div className="bg-navy-800 relative isolate hidden overflow-hidden rounded-2xl sm:block">
         <img
-          src={shopfront}
-          alt=""
-          aria-hidden="true"
+          src={imageUrl}
+          alt={imageAlt}
           loading="lazy"
           className="pointer-events-none absolute inset-y-0 right-0 h-full w-[62%] object-cover object-center opacity-60"
         />

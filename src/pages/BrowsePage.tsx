@@ -65,7 +65,7 @@ function resolveCategory(categories: ApiCategory[], type: string): ApiCategory |
 }
 
 export function BrowsePage() {
-  const { type = 'products' } = useParams()
+  const { type = 'featured' } = useParams()
   const dispatch = useAppDispatch()
   const [query, setQuery] = useState('')
   const [priceRange, setPriceRange] = useState<PriceRangeOption>('all')

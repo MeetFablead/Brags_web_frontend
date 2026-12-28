@@ -4,6 +4,7 @@ import { feedToShnouponEntries } from '@/lib/shnouponEntries'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
 import { selectVideos, selectVideosStatus } from '@/store/catalogueSlice'
+import { selectHomepageContent } from '@/store/cmsSlice'
 import { loadCoupons, selectCoupons } from '@/store/couponsSlice'
 import { useEffect, useMemo } from 'react'
 
@@ -26,6 +27,7 @@ export function LatestShnoupons() {
   const videos = useAppSelector(selectVideos)
   const videosStatus = useAppSelector(selectVideosStatus)
   const coupons = useAppSelector(selectCoupons)
+  const heading = useAppSelector(selectHomepageContent)?.sections?.section_headings?.latest_shnoupons
 
   useEffect(() => {
     if (!signedIn) return
@@ -38,6 +40,12 @@ export function LatestShnoupons() {
     [videos, coupons],
   )
 
+  if (heading?.visible === false) return null
+
+  const title = heading?.title?.trim() || 'Latest Shnoupons'
+  const actionLabel = heading?.link_label?.trim() || 'View all offers'
+  const actionTo = heading?.link_url?.trim() || '/shnoupons'
+
   // The feed is still loading, or nothing carries a code: show no empty row.
   if (entries.length === 0) {
     if (videosStatus !== 'loading') return null
@@ -45,9 +53,9 @@ export function LatestShnoupons() {
       <section aria-labelledby="latest-shnoupons">
         <SectionHeading
           id="latest-shnoupons"
-          title="Latest Shnoupons"
-          actionLabel="View all offers"
-          actionTo="/shnoupons"
+          title={title}
+          actionLabel={actionLabel}
+          actionTo={actionTo}
         />
         <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {Array.from({ length: MAX_CARDS }, (_, index) => (
@@ -64,9 +72,9 @@ export function LatestShnoupons() {
     <section aria-labelledby="latest-shnoupons">
       <SectionHeading
         id="latest-shnoupons"
-        title="Latest Shnoupons"
-        actionLabel="View all offers"
-        actionTo="/shnoupons"
+        title={title}
+        actionLabel={actionLabel}
+        actionTo={actionTo}
       />
 
       <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">

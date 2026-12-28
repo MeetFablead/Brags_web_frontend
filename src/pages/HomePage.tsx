@@ -13,7 +13,7 @@ import { RegistrationPrompt } from '@/components/home/RegistrationPrompt'
 import { hasSeller, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectIsAuthenticated } from '@/store/authSlice'
-import { fetchHomepageContent } from '@/store/cmsSlice'
+import { fetchHomepageContent, selectHomepageContent } from '@/store/cmsSlice'
 import {
   fetchVideos,
   selectVideos,
@@ -48,6 +48,8 @@ export function HomePage() {
   const dispatch = useAppDispatch()
   const signedIn = useAppSelector(selectIsAuthenticated)
   const videos = useAppSelector(selectVideos)
+  const featuredHeading =
+    useAppSelector(selectHomepageContent)?.sections?.section_headings?.featured_discoveries
 
   useEffect(() => {
     dispatch(fetchHomepageContent())
@@ -89,19 +91,21 @@ export function HomePage() {
 
       <LatestShnoupons />
 
-      <ListingSection
-        id="featured"
-        title="Featured discoveries"
-        listings={featured}
-        actionLabel="See all"
-        actionTo="/browse/featured"
-        loading={videosStatus === 'loading'}
-        error={videosError}
-        onRetry={() => {
-          void dispatch(fetchVideos({ page: 1, per_page: FEATURED_FETCH_SIZE }))
-        }}
-        emptyMessage="No discoveries to show just yet. Check back soon."
-      />
+      {featuredHeading?.visible !== false && (
+        <ListingSection
+          id="featured"
+          title={featuredHeading?.title?.trim() || 'Featured discoveries'}
+          listings={featured}
+          actionLabel={featuredHeading?.link_label?.trim() || 'See all'}
+          actionTo={featuredHeading?.link_url?.trim() || '/browse/featured'}
+          loading={videosStatus === 'loading'}
+          error={videosError}
+          onRetry={() => {
+            void dispatch(fetchVideos({ page: 1, per_page: FEATURED_FETCH_SIZE }))
+          }}
+          emptyMessage="No discoveries to show just yet. Check back soon."
+        />
+      )}
 
       <PromoBanners />
 
