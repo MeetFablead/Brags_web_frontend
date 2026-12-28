@@ -1,5 +1,6 @@
 import type { SiteNavLink } from '@/api/cms'
 import swipeHandIcon from '@/assets/bottombarlogo.png'
+import { ScrollableRow } from '@/components/common/ScrollableRow'
 import { CategoriesMenu } from '@/components/layout/CategoriesMenu'
 import { ExploreShnoupSheet } from '@/components/modals/ExploreShnoupSheet'
 import { navLinks as defaultNavLinks } from '@/data/homeContent'
@@ -94,7 +95,7 @@ export function MainNav() {
           />
         </button>
 
-        <ul className="no-scrollbar flex min-w-0 flex-1 items-center gap-5 overflow-x-auto lg:gap-7">
+        <ScrollableRow as="ul" className="flex items-center gap-5 lg:gap-7" label="main navigation">
           {navLoading
             ? Array.from({ length: 6 }, (_, index) => (
                 <li key={index} className="h-4 w-16 animate-pulse rounded bg-slate-200" />
@@ -113,7 +114,7 @@ export function MainNav() {
                   </NavLink>
                 </li>
               ))}
-        </ul>
+        </ScrollableRow>
 
         <button
           type="button"
