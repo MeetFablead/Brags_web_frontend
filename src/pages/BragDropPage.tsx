@@ -1,3 +1,4 @@
+import { toApiSort, type VideoFeedParams } from '@/api/catalogue'
 import { CollectionToolbar, type ListingSortOption } from '@/components/catalogue/CollectionToolbar'
 import { ListingGrid } from '@/components/catalogue/ListingGrid'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -44,12 +45,30 @@ export function BragDropPage() {
   const [shnouponOnly, setShnouponOnly] = useState(false)
   const [sort, setSort] = useState<ListingSortOption>('relevance')
 
+  const apiParams: VideoFeedParams = useMemo(() => {
+    const trimmed = query.trim()
+    return {
+      page: 1,
+      per_page: BRAGDROP_FETCH_LIMIT,
+      under_price:
+        under20Range === 'under-5'
+          ? 5
+          : under20Range === '5-10'
+            ? 10
+            : BRAGDROP_MAX_PRICE,
+      ...(under20Range === '5-10' ? { min_price: 5 } : {}),
+      ...(under20Range === '10-20' ? { min_price: 10 } : {}),
+      ...(trimmed ? { q: trimmed } : {}),
+      ...(shnouponOnly ? { shnoupons_only: 1 as const } : {}),
+      ...(toApiSort(sort) ? { sort: toApiSort(sort) } : {}),
+      ...JSON.parse(locationKey),
+    }
+  }, [query, under20Range, shnouponOnly, sort, locationKey])
+
   useEffect(() => {
-    const promise = dispatch(
-      fetchBrowseVideos({ page: 1, per_page: BRAGDROP_FETCH_LIMIT, ...JSON.parse(locationKey) }),
-    )
+    const promise = dispatch(fetchBrowseVideos(apiParams))
     return () => promise.abort()
-  }, [dispatch, locationKey])
+  }, [dispatch, apiParams])
 
   const eligibleItems = useMemo(() => {
     return rawVideos
@@ -111,11 +130,7 @@ export function BragDropPage() {
           {error}{' '}
           <button
             type="button"
-            onClick={() =>
-              void dispatch(
-                fetchBrowseVideos({ page: 1, per_page: BRAGDROP_FETCH_LIMIT, ...locationQuery }),
-              )
-            }
+            onClick={() => void dispatch(fetchBrowseVideos(apiParams))}
             className="font-semibold underline underline-offset-2"
           >
             Try again
