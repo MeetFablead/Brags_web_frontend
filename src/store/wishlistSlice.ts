@@ -89,25 +89,33 @@ async function hydrate(items: VideoItem[], signal?: AbortSignal): Promise<VideoI
   const lean = items.filter(needsHydration).slice(0, HYDRATE_LIMIT)
   if (lean.length === 0) return items
 
-  const results = await Promise.allSettled(
+  const byId = new Map<number, VideoItem>()
+  const gone = new Set<number>()
+
+  await Promise.all(
     lean.map(async (item) => {
-      const res = await fetchVideoById(item.id, signal)
-      return res.status === 'error' ? undefined : res.data
+      try {
+        const res = await fetchVideoById(item.id, signal)
+        if (res.status === 'error' || !res.data?.id) gone.add(item.id)
+        else byId.set(item.id, res.data)
+      } catch (error) {
+        // As in `repairWishlistItems`: a 4xx means the listing is not there,
+        // so the saved row is dropped rather than shown with no title. Any
+        // other failure leaves it alone.
+        const status = axios.isAxiosError(error) ? error.response?.status : undefined
+        if (status !== undefined && status >= 400 && status < 500) gone.add(item.id)
+      }
     }),
   )
 
-  const byId = new Map<number, VideoItem>()
-  results.forEach((result) => {
-    if (result.status !== 'fulfilled' || !result.value?.id) return
-    byId.set(Number(result.value.id), result.value)
-  })
-
   // The fetched record wins, but the row's own fields stay underneath so any
   // wishlist-only field the detail endpoint does not return is preserved.
-  return items.map((item) => {
-    const full = byId.get(item.id)
-    return full ? { ...item, ...full, id: item.id } : item
-  })
+  return items
+    .filter((item) => !gone.has(item.id))
+    .map((item) => {
+      const full = byId.get(item.id)
+      return full ? { ...item, ...full, id: item.id } : item
+    })
 }
 
 export const loadWishlist = createAsyncThunk<Listing[], void, { rejectValue: string }>(
@@ -158,14 +166,39 @@ export const repairWishlistItems = createAsyncThunk<Listing[] | null, void, { st
             return
           }
           repaired.set(listing.id, videoToListing(res.data))
-        } catch {
-          // A network failure is not proof the listing is gone, so the row is
-          // left exactly as it is and retried on the next visit.
+        } catch (error) {
+          // ⚠ A missing listing arrives here as a *throw*, not as a
+          // `status: 'error'` body — `customer/videos/{id}` answers 404 for a
+          // listing that was deleted or whose business membership lapsed, and
+          // Axios rejects on any 4xx. Swallowing that was the whole bug: the
+          // row could never be repaired (there is nothing to repair it from)
+          // and was never dropped either, so it sat there as "Untitled
+          // listing" for ever and its link led to "Listing unavailable".
+          //
+          // Any 4xx is the server stating definitively that this id is not
+          // available to us, so the row goes. A 5xx or a network failure is
+          // not proof of anything, so the row stays and is retried next visit.
+          const status = axios.isAxiosError(error) ? error.response?.status : undefined
+          if (status !== undefined && status >= 400 && status < 500) {
+            repaired.set(listing.id, null)
+          }
         }
       }),
     )
 
     if (repaired.size === 0) return null
+
+    // A row dropped here must also leave the server's list, or the next
+    // `loadWishlist` pulls it straight back and the item looks undeletable.
+    // Best-effort: a failure here only means it reappears, which is the
+    // behaviour we already had.
+    if (getState().auth.user !== null) {
+      await Promise.all(
+        [...repaired.entries()]
+          .filter(([, value]) => value === null)
+          .map(([id]) => removeWishlistItem({ video_id: Number(id) }).catch(() => undefined)),
+      )
+    }
 
     return items
       .map((listing) => (repaired.has(listing.id) ? repaired.get(listing.id)! : listing))
