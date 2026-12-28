@@ -38,12 +38,16 @@ export function BusinessesPage() {
 
   const filteredBrands = useMemo(() => {
     const q = query.trim().toLowerCase()
+    // `customer/brands` now hides the system `Generic` brand, but the public
+    // route a guest reads does not promise to; it is a catch-all bucket, not a
+    // business anyone can visit, so it is dropped here either way.
+    const real = brands.filter((b) => !b.is_system_generic)
     const list = q
-      ? brands.filter(
+      ? real.filter(
           (b) =>
             b.store_name.toLowerCase().includes(q) || (b.bio ?? '').toLowerCase().includes(q),
         )
-      : [...brands]
+      : [...real]
     if (sort === 'az') list.sort((a, b) => a.store_name.localeCompare(b.store_name))
     if (sort === 'listings') list.sort((a, b) => (b.video_count ?? 0) - (a.video_count ?? 0))
     return list

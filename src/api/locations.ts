@@ -9,8 +9,9 @@ export interface ResolvedLocation {
   country: string
   /** ISO 3166-1 alpha-2, e.g. "GB". */
   country_code: string
-  lat: number
-  lng: number
+  /** `null` for the unbounded scopes, which have no centre to measure from. */
+  lat: number | null
+  lng: number | null
   /** Whether Brags serves this place. `false` means no local results. */
   is_served: boolean
 }
@@ -23,8 +24,16 @@ export interface LocationsResolveResponse {
   data?: ResolvedLocation
 }
 
-/** Either a postcode or a coordinate pair. The server needs one or the other. */
-export type ResolveLocationParams = { postcode: string } | { lat: number; lng: number }
+/**
+ * A postcode, a free-text place, or a coordinate pair. The server needs one.
+ *
+ * `location` also accepts the unbounded scopes `UK-Wide` and `Worldwide`,
+ * which resolve with `is_served: true` and a null `lat`/`lng`.
+ */
+export type ResolveLocationParams =
+  | { postcode: string }
+  | { location: string }
+  | { lat: number; lng: number }
 
 /**
  * Resolves a postcode or a coordinate pair to a place.

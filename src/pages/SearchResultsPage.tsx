@@ -10,9 +10,12 @@ import { filterAndSortListings } from '@/lib/filterListings'
 import { emptyFilters, type SearchFilters } from '@/lib/searchFilters'
 import { videoToListing } from '@/lib/videoListing'
 import type { Listing } from '@/types/catalogue'
+import { toApiSort } from '@/api/catalogue'
 import { useAppDispatch, useAppSelector } from '@/store'
+import { selectRadiusUnit, selectSearchRadius } from '@/store/locationSlice'
 import {
   runAiSearch,
+  runAiWebSearch,
   searchVideoResults,
   selectAiError,
   selectAiRegistered,
@@ -86,6 +89,12 @@ export function SearchResultsPage() {
   )
   const searchStatus = useAppSelector(selectAiStatus)
   const searchError = useAppSelector(selectAiError)
+  const radiusMiles = useAppSelector(selectSearchRadius)
+  const radiusUnit = useAppSelector(selectRadiusUnit)
+
+  // A distance is only meaningful around a place: UK-wide and worldwide
+  // searches are not bounded by one.
+  const radiusApplies = location !== 'UK-Wide' && location !== 'Worldwide'
 
   /**
    * The search request.
@@ -102,17 +111,28 @@ export function SearchResultsPage() {
       query: effectiveQuery,
       mode,
       ...(location && location !== 'UK-Wide' ? { location } : {}),
+      ...(radiusApplies && radiusMiles !== null ? { radius_miles: radiusMiles } : {}),
       filters: {
         ...(filters.category !== emptyFilters.category ? { category: filters.category } : {}),
         ...(min !== '' && Number.isFinite(Number(min)) ? { min_price: Number(min) } : {}),
-        ...(max !== '' && Number.isFinite(Number(max)) ? { max_price: Number(max) } : {}),
+        // A ceiling with no floor is read as "under X", which also drops the
+        // unpriced items that `max_price` would otherwise let through.
+        ...(max !== '' && Number.isFinite(Number(max))
+          ? min === ''
+            ? { under_price: Number(max) }
+            : { max_price: Number(max) }
+          : {}),
         shnoupons_only: filters.shnouponsOnly,
       },
       page: 1,
       per_page: 24,
-      sort,
+      // The toolbar's values are hyphenated; the API's are not.
+      sort: toApiSort(sort),
+      // Registered results paint without waiting on the external web search,
+      // which is fetched alongside and merged in when it lands.
+      include_ai_web: false,
     }
-  }, [query, mode, location, filters, sort])
+  }, [query, mode, location, radiusApplies, radiusMiles, filters, sort])
 
   // The server rejects a request with no query, location or filters at all.
   useEffect(() => {
@@ -120,6 +140,19 @@ export function SearchResultsPage() {
     const promise = dispatch(runAiSearch(payload))
     return () => promise.abort()
   }, [dispatch, query, payload])
+
+  /**
+   * External web cards, requested in parallel with the search above.
+   *
+   * Keyed on the query alone: the web search takes no filters, so re-running
+   * it when a price bound changes would re-fetch an identical answer. Only the
+   * AI mode shows web cards at all.
+   */
+  useEffect(() => {
+    if (!query || mode !== 'ai') return
+    const promise = dispatch(runAiWebSearch({ query }))
+    return () => promise.abort()
+  }, [dispatch, query, mode])
 
   /**
    * Matching businesses, for the row above the results.
@@ -135,10 +168,11 @@ export function SearchResultsPage() {
       searchVideoResults({
         q: query,
         ...(location && location !== 'UK-Wide' ? { location } : {}),
+        ...(radiusApplies && radiusMiles !== null ? { radius_miles: radiusMiles } : {}),
       }),
     )
     return () => promise.abort()
-  }, [dispatch, query, location])
+  }, [dispatch, query, location, radiusApplies, radiusMiles])
 
   // Registered business content and AI-discovered web cards are kept apart so
   // the two stay visually distinguishable (brief §05).
@@ -243,6 +277,11 @@ export function SearchResultsPage() {
         >
           <FaLocationDot className="text-accent-500 h-2.5 w-2.5" aria-hidden="true" />
           {location}
+          {radiusApplies && radiusMiles !== null && (
+            <span className="font-medium text-slate-500">
+              within {radiusMiles} {radiusUnit}
+            </span>
+          )}
         </button>
 
         {activeFilters.map((chip) => (

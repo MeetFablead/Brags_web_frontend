@@ -52,6 +52,8 @@ export interface CategoryDetail {
   brand_count: number
   children: CategoryChild[]
   brands: CategoryBrand[]
+  /** Category-specific refinements; Property, Vehicles, Jobs and Services only. */
+  facets?: SearchFacet[]
 }
 
 export interface CategoryDetailResponse {
@@ -125,10 +127,18 @@ export interface VideoItem {
   whatsapp_url: string
   has_whatsapp: boolean
   phone?: string
+  /** `tel:` target for Call Now. Both keys carry the same number. */
   phone_number?: string
   telephone?: string
   video_attachment_id: number | null
   video_url: string
+  /**
+   * Byte-range streaming endpoint for locally hosted MP4s
+   * (`customer/videos/{id}/stream`). It answers `206 Partial Content` with
+   * `Accept-Ranges: bytes`, so seeking works; `video_url` is a plain file URL
+   * that may not. Prefer this where present — see {@link playbackUrl}.
+   */
+  stream_url?: string
   thumbnail_attachment_id: number | null
   thumbnail_url: string
   overlays: unknown[]
@@ -203,18 +213,85 @@ export interface VideosResponse {
   data?: VideoFeedPage
 }
 
+/**
+ * How results are ordered.
+ *
+ * ⚠ These are the server's own spellings. The UI's own sort values are
+ * hyphenated (`price-asc`); send them unmapped and the server silently falls
+ * back to relevance. {@link toApiSort} does the mapping.
+ */
+export type ApiSortOption = 'relevance' | 'newest' | 'trending' | 'price_low' | 'price_high'
+
+/** Filters every listing endpoint accepts (`videos`, `videos/search`, `search/ai`). */
+export interface ListingQueryParams {
+  category_id?: number
+  child_category_id?: number
+  brand_id?: number
+  seller_id?: number
+  business_id?: number
+  min_price?: number
+  max_price?: number
+  /**
+   * A price ceiling that also drops items with no real price. Unlike
+   * `max_price`, items priced `null`, `£0.00` or "unspecified" are excluded
+   * rather than treated as costing nothing.
+   */
+  under_price?: number
+  /** Sent as `1`; the server also accepts `true`. */
+  shnoupons_only?: 1 | true
+  location?: string
+  lat?: number
+  lng?: number
+  radius_miles?: number
+  sort?: ApiSortOption
+}
+
 /** Paging and filter controls; the endpoint takes no body, all are optional. */
-export interface VideoFeedParams {
+export interface VideoFeedParams extends ListingQueryParams {
   page?: number
   per_page?: number
-  /** Top-level category id. Ignored by the API if unsupported. */
-  category_id?: number
-  /** Subcategory id. Ignored by the API if unsupported. */
-  child_category_id?: number
-  /** Brand id filter supported by `customer/videos`. */
-  brand_id?: number
-  /** Seller id filter. */
-  seller_id?: number
+  // category_id, child_category_id, brand_id and seller_id come from
+  // ListingQueryParams, which every listing endpoint shares.
+  /** Free-text term. The endpoint accepts `q` or `query`. */
+  q?: string
+}
+
+/**
+ * Maps a UI sort value to the server's spelling.
+ *
+ * The toolbar's values are hyphenated and the API's are not, so sending them
+ * straight through made every price sort silently fall back to relevance.
+ */
+export function toApiSort(sort: string | undefined): ApiSortOption | undefined {
+  switch (sort) {
+    case 'price-asc':
+    case 'price_asc':
+    case 'price_low':
+      return 'price_low'
+    case 'price-desc':
+    case 'price_desc':
+    case 'price_high':
+      return 'price_high'
+    case 'newest':
+      return 'newest'
+    case 'trending':
+      return 'trending'
+    case 'relevance':
+      return 'relevance'
+    default:
+      return undefined
+  }
+}
+
+/**
+ * The URL to play an item from.
+ *
+ * Prefers `stream_url`, which serves byte ranges so the user can seek; falls
+ * back to the plain file URL for items the server does not host locally, such
+ * as web cards.
+ */
+export function playbackUrl(item: Pick<VideoItem, 'stream_url' | 'video_url'>): string {
+  return item.stream_url?.trim() || item.video_url || ''
 }
 
 /** The shared discovery feed: published listings, videos and web cards. */
@@ -333,19 +410,32 @@ export interface AiSearchFilters {
   type?: string
   min_price?: number
   max_price?: number
+  /** Excludes items with no real price, unlike `max_price`. */
+  under_price?: number
   shnoupons_only?: boolean
+  category_id?: number
+  child_category_id?: number
+  brand_id?: number
+  seller_id?: number
 }
 
 export interface AiSearchPayload {
   query: string
   mode: SearchMode
   location?: string
+  lat?: number
+  lng?: number
   radius_miles?: number
   filters?: AiSearchFilters
   page?: number
   per_page?: number
-  /** `"relevance"` in every verified sample. */
-  sort?: string
+  sort?: ApiSortOption
+  /**
+   * `false` returns `registered_results` without waiting on the external web
+   * search, which is the slow half of the request. The web cards are then
+   * fetched separately with {@link aiWebSearch} and merged in when they land.
+   */
+  include_ai_web?: boolean
 }
 
 /** What the server actually applied, which is not always what was sent. */
@@ -356,6 +446,18 @@ export interface AiAppliedFilters {
   shnoupons_only?: boolean
   location?: string
   radius_miles?: number
+}
+
+/**
+ * One category-specific refinement, e.g. Property bedrooms or Vehicle fuel.
+ *
+ * Returned for Property, Vehicles, Jobs and Services only; every other
+ * category omits `facets` entirely.
+ */
+export interface SearchFacet {
+  key: string
+  label: string
+  options: { value: string; label?: string; count?: number }[]
 }
 
 /**
@@ -382,6 +484,8 @@ export interface AiSearchResponse {
   external_web_cards?: VideoItem[]
   /** Category names to offer when a search returns little. */
   suggested_searches?: string[]
+  /** Category-specific refinements; absent outside the four faceted trees. */
+  facets?: SearchFacet[]
 }
 
 /**
@@ -398,11 +502,34 @@ export async function aiSearch(payload: AiSearchPayload, signal?: AbortSignal) {
   return data
 }
 
-export interface VideoSearchParams {
+export interface AiWebSearchResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+  query?: string
+  external_web_cards?: VideoItem[]
+}
+
+/**
+ * External web cards only.
+ *
+ * The expensive half of `search/ai`. Paired with `include_ai_web: false` on
+ * the main search, it lets registered results paint immediately while the web
+ * cards arrive behind them. Failing it is not fatal — the registered results
+ * are already on screen.
+ */
+export async function aiWebSearch(query: string, limit = 3, signal?: AbortSignal) {
+  const { data } = await apiClient.post<AiWebSearchResponse>(
+    'search/ai-web',
+    { query, limit },
+    { signal },
+  )
+  return data
+}
+
+export interface VideoSearchParams extends ListingQueryParams {
   /** The search term. The API also accepts `search` as an alias. */
   q: string
-  /** Optional place name; the API accepts a location instead of a term. */
-  location?: string
 }
 
 /** Classic keyword search across listings, web cards and businesses. */

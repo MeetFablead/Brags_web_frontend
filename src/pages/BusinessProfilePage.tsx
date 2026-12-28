@@ -177,8 +177,7 @@ export function BusinessProfilePage() {
       whatsapp:
         seller?.whatsapp_url?.trim() ||
         first((item) => (item.has_whatsapp ? item.whatsapp_url : undefined)),
-      reviews:
-        seller?.product_reviews_link?.trim() || first((item) => item.product_reviews_link),
+      reviews: seller?.product_reviews_link?.trim() || first((item) => item.product_reviews_link),
       category: sellerCategories || brandCategories || first((item) => item.category_name),
       location: first((item) => item.location),
     }
@@ -246,7 +245,9 @@ export function BusinessProfilePage() {
   // does not, and what is actually on the page as a last resort.
   const listingCount =
     seller?.listing_count ?? seller?.video_count ?? brand?.video_count ?? listings.length
-  const followerCount = seller?.follower_count ?? brand?.follower_count
+  // The follow reducer writes the server's own count into the brand and
+  // seller records, so these already account for this customer's own click.
+  const followerCount = brand?.follower_count ?? seller?.follower_count
   const shnouponCount = seller?.shnoupon_count ?? shnouponEntries.length
 
   // The storefronts this seller publishes under (`approved_brands` and/or `brands`).
@@ -272,8 +273,8 @@ export function BusinessProfilePage() {
   const savedLocal = savedBusinesses.some((item) => item.id === id)
   const isFollowed = Boolean(
     brandProfile?.is_followed ??
-      brand?.is_followed ??
-      (followedBrands.some((b) => String(b.brand_id) === id) || savedLocal),
+    brand?.is_followed ??
+    (followedBrands.some((b) => String(b.brand_id) === id) || savedLocal),
   )
   const mediaListings = listings.filter((listing) => listing.hasVideo)
 
@@ -283,9 +284,7 @@ export function BusinessProfilePage() {
       return
     }
     if (followBusy) return
-    const result = await dispatch(
-      toggleFollowBrand({ brandId: id, currentlyFollowed: isFollowed }),
-    )
+    const result = await dispatch(toggleFollowBrand({ brandId: id, currentlyFollowed: isFollowed }))
     if (toggleFollowBrand.fulfilled.match(result)) {
       if (result.payload.isFollowed !== savedLocal) {
         dispatch(toggleSavedBusiness(business))
@@ -399,7 +398,11 @@ export function BusinessProfilePage() {
                   <ContactAction icon={FaGlobe} label="Website Link" href={contact.website} />
                 )}
                 {contact.phone && (
-                  <ContactAction icon={FaPhone} label="Call Now" href={`tel:${contact.phone}`} />
+                  <ContactAction
+                    icon={FaPhone}
+                    label="Call Now"
+                    href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}
+                  />
                 )}
                 {contact.whatsapp && (
                   <ContactAction icon={FaWhatsapp} label="WhatsApp" href={contact.whatsapp} />
@@ -427,6 +430,7 @@ export function BusinessProfilePage() {
             <button
               type="button"
               disabled={followBusy}
+              aria-busy={followBusy}
               onClick={onSave}
               aria-pressed={isFollowed}
               aria-label={isFollowed ? 'Unfollow this business' : 'Follow this business'}

@@ -22,6 +22,13 @@ interface LocationState {
   popular: PopularLocation[]
   radiusOptions: number[]
   radiusUnit: string
+  /**
+   * The radius the user picked, sent as `radius_miles` so results are limited
+   * to stores that far from the chosen place. `null` until they choose one,
+   * which lets the picker fall back to the design's default without that
+   * default silently narrowing a search nobody asked to narrow.
+   */
+  radiusMiles: number | null
   popularStatus: 'idle' | 'loading' | 'succeeded' | 'failed'
   popularError: string | null
 }
@@ -38,6 +45,7 @@ const initialState: LocationState = {
   // before the request lands and if it fails (Feedback #5).
   radiusOptions: [5, 10, 25, 50],
   radiusUnit: 'miles',
+  radiusMiles: null,
   popularStatus: 'idle',
   popularError: null,
 }
@@ -113,6 +121,10 @@ const locationSlice = createSlice({
       state.status = 'idle'
       state.error = null
     },
+    /** The radius to search around the chosen place. */
+    setSearchRadius(state, action: { payload: number | null }) {
+      state.radiusMiles = action.payload
+    },
     /** Set while the browser permission prompt is open. */
     setLocating(state, action: { payload: boolean }) {
       state.locating = action.payload
@@ -155,6 +167,10 @@ const locationSlice = createSlice({
         state.popular = action.payload.locations
         state.radiusOptions = action.payload.radiusOptions
         state.radiusUnit = action.payload.unit
+        // A radius the server no longer offers would be sent on every search
+        // with no way to see or clear it in the picker.
+        if (state.radiusMiles !== null && !action.payload.radiusOptions.includes(state.radiusMiles))
+          state.radiusMiles = null
       })
       .addCase(loadPopularLocations.rejected, (state, action) => {
         if (action.meta.aborted) return
@@ -170,6 +186,7 @@ export const {
   setSelectedLocation,
   clearLocationError,
   clearResolvedLocation,
+  setSearchRadius,
   setLocating,
   geolocationFailed,
 } = locationSlice.actions
@@ -190,6 +207,7 @@ export const selectLocating = (state: RootState) => state.location.locating
 export const selectPopularLocations = (state: RootState) => state.location.popular
 export const selectRadiusOptions = (state: RootState) => state.location.radiusOptions
 export const selectRadiusUnit = (state: RootState) => state.location.radiusUnit
+export const selectSearchRadius = (state: RootState) => state.location.radiusMiles
 export const selectPopularStatus = (state: RootState) => state.location.popularStatus
 export const selectPopularError = (state: RootState) => state.location.popularError
 
