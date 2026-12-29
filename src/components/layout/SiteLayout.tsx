@@ -1,5 +1,6 @@
 import { BasketToast } from '@/components/catalogue/BasketToast'
 import { SeoHead } from '@/components/common/SeoHead'
+import { Footer } from '@/components/layout/Footer'
 import { Header } from '@/components/layout/Header'
 import { MainNav } from '@/components/layout/MainNav'
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
@@ -39,6 +40,14 @@ export function SiteLayout() {
       <main className="flex-1">
         <Outlet />
       </main>
+
+      {/*
+        Website only. The app view ends at the bottom navigation instead, so
+        the footer's columns are not stacked above it.
+      */}
+      <div className="max-lg:hidden">
+        <Footer />
+      </div>
 
       {/* Brags | Wishlist | SHNOUP | Basket | You — mobile web only. */}
       <MobileBottomNav />
