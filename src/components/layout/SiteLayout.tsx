@@ -1,6 +1,5 @@
 import { BasketToast } from '@/components/catalogue/BasketToast'
 import { SeoHead } from '@/components/common/SeoHead'
-import { Footer } from '@/components/layout/Footer'
 import { Header } from '@/components/layout/Header'
 import { MainNav } from '@/components/layout/MainNav'
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
@@ -40,8 +39,6 @@ export function SiteLayout() {
       <main className="flex-1">
         <Outlet />
       </main>
-
-      <Footer />
 
       {/* Brags | Wishlist | SHNOUP | Basket | You — mobile web only. */}
       <MobileBottomNav />

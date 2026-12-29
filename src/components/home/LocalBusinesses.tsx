@@ -1,5 +1,5 @@
 import type { Business } from '@/api/brands'
-import { MobileCarousel } from '@/components/home/MobileCarousel'
+import { CAROUSEL_ITEM, MobileCarousel } from '@/components/home/MobileCarousel'
 import { SectionHeading } from '@/components/home/SectionHeading'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectHomepageContent } from '@/store/cmsSlice'
@@ -89,7 +89,7 @@ export function LocalBusinesses() {
           {Array.from({ length: 6 }, (_, index) => (
             <div
               key={index}
-              className="h-[168px] w-38 shrink-0 animate-pulse rounded-xl bg-slate-100 sm:w-auto sm:flex-1"
+              className={`h-[168px] animate-pulse rounded-xl bg-slate-100 ${CAROUSEL_ITEM}`}
             />
           ))}
         </div>
@@ -104,7 +104,7 @@ export function LocalBusinesses() {
                 /* The profile route resolves a seller; `brand_id` is only the
                    fallback for a record the API left without one (spec §10.5). */
                 to={`/business/${business.seller_id || business.brand_id}`}
-                className="group hover:border-accent-400 flex h-[168px] w-38 shrink-0 flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-center transition hover:shadow-md sm:w-auto"
+                className={`group hover:border-accent-400 flex h-[168px] flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-center transition hover:shadow-md ${CAROUSEL_ITEM}`}
               >
                 <div className="ring-tile h-13 w-13 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-2">
                   {logo ? (

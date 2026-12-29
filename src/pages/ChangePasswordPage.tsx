@@ -1,7 +1,5 @@
 import { AuthShell, AuthSubmit } from '@/components/auth/AuthShell'
 import { FormField } from '@/components/auth/FormField'
-import { PASSWORD_RULES, passwordIsValid } from '@/lib/password'
-import { cn } from '@/lib/cn'
 import { useAppDispatch, useAppSelector } from '@/store'
 import {
   changeAccountPassword,
@@ -12,7 +10,7 @@ import {
 } from '@/store/accountSlice'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FaCheck, FaCircleCheck, FaLock, FaUnlockKeyhole, FaXmark } from 'react-icons/fa6'
+import { FaCheck, FaCircleCheck, FaLock, FaUnlockKeyhole } from 'react-icons/fa6'
 
 /** Screen 18 — Change Password, reached from Account settings. */
 export function ChangePasswordPage() {
@@ -31,8 +29,11 @@ export function ChangePasswordPage() {
     dispatch(resetAccountState())
   }, [dispatch])
 
+  // Strength is the server's call — it knows the real policy, and a rule
+  // copied here only goes stale. The form checks what the server cannot: that
+  // both boxes are filled in and the two new passwords agree.
   const mismatch = confirm.length > 0 && confirm !== password
-  const ready = current.length > 0 && passwordIsValid(password) && password === confirm
+  const ready = current.length > 0 && password.length > 0 && password === confirm
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -86,33 +87,12 @@ export function ChangePasswordPage() {
           label="New password"
           icon={FaUnlockKeyhole}
           type="password"
-          placeholder="Minimum 8 characters"
+          placeholder="Enter new password"
           value={password}
           onChange={setPassword}
           required
-          minLength={8}
           autoComplete="new-password"
         />
-
-        {password.length > 0 && (
-          <ul className="space-y-1">
-            {PASSWORD_RULES.map((rule) => {
-              const passed = rule.test(password)
-              return (
-                <li key={rule.label} className="flex items-center gap-2">
-                  {passed ? (
-                    <FaCheck className="h-3 w-3 shrink-0 text-[#2fa84f]" aria-hidden="true" />
-                  ) : (
-                    <FaXmark className="h-3 w-3 shrink-0 text-slate-300" aria-hidden="true" />
-                  )}
-                  <span className={cn('text-[12px]', passed ? 'text-slate-600' : 'text-slate-400')}>
-                    {rule.label}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
 
         <FormField
           label="Confirm new password"

@@ -1,5 +1,5 @@
 import { ListingCard } from '@/components/catalogue/ListingCard'
-import { MobileCarousel } from '@/components/home/MobileCarousel'
+import { CAROUSEL_ITEM, MobileCarousel } from '@/components/home/MobileCarousel'
 import { SectionHeading } from '@/components/home/SectionHeading'
 import type { Listing } from '@/types/catalogue'
 
@@ -19,7 +19,11 @@ interface ListingSectionProps {
   emptyMessage?: string
 }
 
-/** Six-up listing grid; scrolls horizontally on narrow screens. */
+/**
+ * One row of listings, six-up on a desktop and three-up on a tablet. Anything
+ * past the first row is reached by scrolling sideways, never by wrapping, so
+ * the section is always one card tall and "See all" stays the way to the rest.
+ */
 export function ListingSection({
   id,
   title,
@@ -62,10 +66,10 @@ export function ListingSection({
       {showSkeleton ? (
         <div
           aria-busy="true"
-          className="-mx-4 flex gap-3 overflow-hidden px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0 lg:grid-cols-6"
+          className="-mx-4 flex gap-3 overflow-hidden px-4 pb-1 sm:mx-0 sm:gap-4 sm:px-0"
         >
           {Array.from({ length: 6 }, (_, index) => (
-            <div key={index} className="w-40 shrink-0 sm:w-auto">
+            <div key={index} className={CAROUSEL_ITEM}>
               <div className="aspect-square animate-pulse rounded-xl bg-slate-200" />
               <div className="mt-2 h-3 w-2/3 animate-pulse rounded bg-slate-200" />
               <div className="mt-1.5 h-3 w-1/2 animate-pulse rounded bg-slate-100" />
@@ -79,7 +83,7 @@ export function ListingSection({
       ) : (
         <MobileCarousel label={title}>
           {listings.map((listing) => (
-            <ListingCard key={listing.id} listing={listing} className="w-40 shrink-0 sm:w-auto" />
+            <ListingCard key={listing.id} listing={listing} className={CAROUSEL_ITEM} />
           ))}
         </MobileCarousel>
       )}

@@ -32,16 +32,6 @@ const FOOTER_COLUMNS = [
     ],
   },
   {
-    heading: 'For businesses',
-    links: [
-      { label: 'List your business', to: '/register' },
-      { label: 'Business Centre', to: '/help' },
-      { label: 'Membership', to: '/help' },
-      { label: 'Growth Partners', to: '/help' },
-      { label: 'Brand registration', to: '/help' },
-    ],
-  },
-  {
     heading: 'Help',
     links: [
       { label: 'Help centre', to: '/help' },
@@ -63,6 +53,17 @@ const FOOTER_COLUMNS = [
   },
 ]
 
+/**
+ * Seller-facing columns are dropped from the consumer footer: listing a
+ * business, pricing and the Business Centre login belong to the Business
+ * Centre, not to a shopper's view of Brags. The CMS still serves the column
+ * (it is shared with other surfaces), so it is filtered here rather than
+ * removed upstream.
+ */
+function isBusinessColumn(heading: string): boolean {
+  return /business/i.test(heading)
+}
+
 const SOCIALS = [
   { key: 'facebook', icon: FaFacebookF, label: 'Facebook' },
   { key: 'twitter', icon: FaXTwitter, label: 'X' },
@@ -77,9 +78,9 @@ export function Footer() {
   const selectedLocation = useAppSelector(selectSelectedLocation)
   const broadLocation = isBroadLocation(selectedLocation)
 
-  const columns: FooterColumn[] = siteConfig?.footer_columns?.length
-    ? siteConfig.footer_columns
-    : FOOTER_COLUMNS
+  const columns: FooterColumn[] = (
+    siteConfig?.footer_columns?.length ? siteConfig.footer_columns : FOOTER_COLUMNS
+  ).filter((column) => !isBusinessColumn(column.heading))
 
   const socials = siteConfig?.social_links
     ? SOCIALS.filter(({ key }) => Boolean(siteConfig.social_links?.[key])).map((item) => ({
@@ -91,8 +92,8 @@ export function Footer() {
   return (
     <footer className="bg-navy-800 mt-10 text-white">
       <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 sm:py-10">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4 md:gap-8 lg:grid-cols-6">
-          <div className="col-span-2 flex flex-col items-center text-center md:col-span-4 lg:col-span-2 lg:items-start lg:text-left">
+        <div className="grid gap-x-6 gap-y-8 md:gap-8 lg:flex lg:items-start lg:gap-10">
+          <div className="flex flex-col items-center text-center lg:w-[300px] lg:shrink-0 lg:items-start lg:text-left">
             <Link to="/" className="block w-fit">
               <img src={bragsLogoWhite} alt="Brags" className="h-6 w-auto" />
             </Link>
@@ -118,34 +119,45 @@ export function Footer() {
             </ul>
           </div>
 
-          {columns.map((column) => (
-            <div key={column.heading} className="min-w-0">
-              <h3 className="text-[11px] font-bold tracking-wider uppercase">{column.heading}</h3>
-              <ul className="mt-3 space-y-2">
-                {column.links.map((link) => {
-                  const target = link.url ?? link.to ?? '/'
-                  const label =
-                    broadLocation &&
-                    target === '/businesses' &&
-                    /^local businesses$/i.test(link.label.trim())
-                      ? link.label.startsWith('Local B')
-                        ? 'Explore Businesses'
-                        : 'Explore businesses'
-                      : link.label
-                  return (
-                    <li key={link.label}>
-                      <Link
-                        to={target}
-                        className="text-[12px] text-white/70 transition hover:text-white"
-                      >
-                        {label}
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          ))}
+          {/*
+            The link columns share a grid of their own, sized to their content
+            rather than stretched across the width: with only three of them,
+            equal thirds left cavernous gaps between the headings. They group
+            to the right of the logo instead. Two up on a phone, one row from
+            tablet width, whatever number of columns the CMS sends.
+          */}
+          <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:auto-cols-max sm:grid-flow-col sm:grid-cols-none sm:gap-x-14 lg:ml-auto lg:gap-x-20">
+            {columns.map((column) => (
+              <div key={column.heading} className="min-w-0">
+                <h3 className="text-[11px] font-bold tracking-wider uppercase">
+                  {column.heading}
+                </h3>
+                <ul className="mt-3 space-y-2">
+                  {column.links.map((link) => {
+                    const target = link.url ?? link.to ?? '/'
+                    const label =
+                      broadLocation &&
+                      target === '/businesses' &&
+                      /^local businesses$/i.test(link.label.trim())
+                        ? link.label.startsWith('Local B')
+                          ? 'Explore Businesses'
+                          : 'Explore businesses'
+                        : link.label
+                    return (
+                      <li key={link.label}>
+                        <Link
+                          to={target}
+                          className="text-[12px] text-white/70 transition hover:text-white"
+                        >
+                          {label}
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="mt-8 flex flex-col items-center gap-2 border-t border-white/15 pt-5 text-center md:flex-row md:justify-between md:gap-4 md:text-left">

@@ -13,7 +13,7 @@ import type { Listing } from '@/types/catalogue'
 import { Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FaArrowUpRightFromSquare, FaClockRotateLeft, FaTrash } from 'react-icons/fa6'
+import { FaClockRotateLeft, FaTrash } from 'react-icons/fa6'
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -205,14 +205,6 @@ export function PurchasedItemsPage() {
               </div>
 
               <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
-                <button
-                  type="button"
-                  className="hover:border-accent-400 flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-700 transition"
-                >
-                  <FaArrowUpRightFromSquare className="h-3 w-3" aria-hidden="true" />
-                  Buy again
-                </button>
-
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(listing)}

@@ -13,7 +13,13 @@ import { videoToListing } from '@/lib/videoListing'
 import type { Listing } from '@/types/catalogue'
 import { fetchVideoByBragTag, toApiSort } from '@/api/catalogue'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { selectLocationQuery, selectRadiusUnit, selectSearchRadius } from '@/store/locationSlice'
+import {
+  selectLocationQuery,
+  selectRadiusUnit,
+  selectSearchRadius,
+  selectSelectedLocation,
+  setSelectedLocation,
+} from '@/store/locationSlice'
 import {
   runAiSearch,
   runAiWebSearch,
@@ -64,7 +70,13 @@ export function SearchResultsPage() {
   const query = searchParams.get('q')?.trim() ?? ''
   const mode: Mode = searchParams.get('mode') === 'classic' ? 'classic' : 'ai'
 
-  const [location, setLocation] = useState(searchParams.get('location') ?? 'UK-Wide')
+  /*
+   * The shared scope, not a page-local copy. Held locally it drifted: the chip
+   * showed what was picked here while the request kept using the header's
+   * location, so the results did not match the label above them.
+   */
+  const location = useAppSelector(selectSelectedLocation)
+  const setLocation = (value: string) => dispatch(setSelectedLocation(value))
   const [sort, setSort] = useState<ListingSortOption>('relevance')
   const [filters, setFilters] = useState<SearchFilters>({
     ...emptyFilters,

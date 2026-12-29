@@ -79,12 +79,14 @@ export function ListingCard({ listing, className, showShnouponBadge = false }: L
   const externalUrl = listing.cta === 'shop' ? undefined : listing.externalUrl
 
   /*
-   * A web card carrying a Shnoupon stops once on the way out: the code can only
-   * be used at the external checkout, and once the tab has changed there is no
-   * way back to it. Everything else leaves immediately.
+   * A card carrying a Shnoupon stops once on the way out: the code can only be
+   * used at the external checkout, and once the tab has changed there is no way
+   * back to it. This holds wherever the card is shown and whatever kind it is —
+   * a consumer who leaves without the code has lost the discount either way.
+   * Cards without a Shnoupon, and "shop" cards that stay on Brags, leave
+   * immediately.
    */
-  const gatedByShnoupon =
-    isApp && isWebCard && Boolean(listing.shnouponCode) && Boolean(externalUrl)
+  const gatedByShnoupon = Boolean(listing.shnouponCode) && Boolean(externalUrl)
 
   // Swipeable media. `imageUrls` leads with `imageUrl`, so index 0 is the
   // poster and a feed that sent one image never enters the carousel path.

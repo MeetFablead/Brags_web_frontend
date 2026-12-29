@@ -2,13 +2,18 @@ import { apiClient } from '@/api/client'
 
 /** A geocoded place. */
 export interface ResolvedLocation {
+  /*
+   * Everything but `is_served` is nullable. The geocoder returns `city: null`
+   * and `postcode: null` for a country ("India", "Japan"), and `postcode: null`
+   * for a town — only a full postcode query fills both. Verified on staging.
+   */
   /** Full geocoder string, e.g. "SW1A 1AA, City of Westminster, ... United Kingdom". */
-  display_name: string
-  postcode: string
-  city: string
-  country: string
+  display_name: string | null
+  postcode: string | null
+  city: string | null
+  country: string | null
   /** ISO 3166-1 alpha-2, e.g. "GB". */
-  country_code: string
+  country_code: string | null
   /** `null` for the unbounded scopes, which have no centre to measure from. */
   lat: number | null
   lng: number | null
@@ -100,10 +105,20 @@ export async function fetchPopularLocations(signal?: AbortSignal) {
  *
  * `display_name` runs to six comma-separated parts, which does not fit a chip.
  * Prefers the town, then the postcode, then the first segment.
+ *
+ * Every field is treated as possibly absent. Reading `.trim()` off a null
+ * `city` threw, and because this runs during render it took the whole app down
+ * to a blank page — searching any country did it.
  */
 export function shortLocationLabel(location: ResolvedLocation): string {
-  if (location.city.trim()) return location.city.trim()
-  if (location.postcode.trim()) return location.postcode.trim()
-  const [first] = location.display_name.split(',')
-  return first?.trim() || location.display_name
+  const city = location.city?.trim()
+  if (city) return city
+
+  const postcode = location.postcode?.trim()
+  if (postcode) return postcode
+
+  const display = location.display_name?.trim()
+  if (display) return display.split(',')[0]?.trim() || display
+
+  return location.country?.trim() || 'Selected location'
 }

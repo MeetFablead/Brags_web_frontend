@@ -1,7 +1,7 @@
 import { PageHeader } from '@/components/layout/PageHeader'
-import { searchLocations } from '@/data/homeContent'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectAuthUser, updateUser } from '@/store/authSlice'
+import { selectSelectedLocation, setSelectedLocation } from '@/store/locationSlice'
 import {
   clearProfileError,
   fetchProfile,
@@ -12,7 +12,7 @@ import {
   selectProfileSaving,
 } from '@/store/profileSlice'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FaCamera, FaCheck, FaShieldHalved } from 'react-icons/fa6'
 
@@ -22,11 +22,25 @@ export function AccountSettingsPage() {
   const profile = useAppSelector(selectProfile)
   const saving = useAppSelector(selectProfileSaving)
   const profileError = useAppSelector(selectProfileError)
+  const selectedLocation = useAppSelector(selectSelectedLocation)
+
+  /*
+   * The shared scope, not a second copy of it: this select and the header
+   * picker are the same setting, so changing one changes the other.
+   *
+   * Only the two broad scopes are offered. "Near Me" and "By Radius" are ways
+   * of choosing a place in the picker, not places themselves — stored as the
+   * scope they would be sent to the API as a town name and match nothing. A
+   * place chosen in the picker is listed here so it stays selectable.
+   */
+  const locationOptions = useMemo(() => {
+    const scopes = ['UK-Wide', 'Worldwide']
+    return scopes.includes(selectedLocation) ? scopes : [selectedLocation, ...scopes]
+  }, [selectedLocation])
 
   const [name, setName] = useState<string | null>(null)
   const [email, setEmail] = useState<string | null>(null)
   const [phone, setPhone] = useState<string | null>(null)
-  const [location, setLocation] = useState('UK-Wide')
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
@@ -191,16 +205,20 @@ export function AccountSettingsPage() {
             </label>
             <select
               id="location"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
+              value={selectedLocation}
+              onChange={(e) => dispatch(setSelectedLocation(e.target.value))}
               className="focus:border-accent-500 mt-1.5 h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-white px-3 text-[14px] outline-none"
             >
-              {searchLocations.map((option) => (
+              {locationOptions.map((option) => (
                 <option key={option} value={option}>
                   {option}
                 </option>
               ))}
             </select>
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              The scope used across Brags. Pick a town or postcode from the location picker in the
+              header.
+            </p>
           </div>
 
           <div className="flex items-center gap-3 border-t border-slate-200 pt-4">
@@ -238,12 +256,6 @@ export function AccountSettingsPage() {
             >
               Change password
             </Link>
-            <button
-              type="button"
-              className="hover:border-accent-400 mt-2 w-full rounded-full border border-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-700 transition"
-            >
-              Sign out of all devices
-            </button>
           </div>
 
           <div className="rounded-xl border border-red-200 bg-red-50 p-5">

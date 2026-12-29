@@ -243,12 +243,21 @@ export function buildLocationQuery(
   if (scope && scope.toLowerCase() !== 'worldwide') query.location = scope
 
   const bounded = !isBroadLocation(scope)
-  if (bounded && typeof resolved?.lat === 'number' && typeof resolved?.lng === 'number') {
-    query.lat = resolved.lat
-    query.lng = resolved.lng
+  const centred =
+    bounded && typeof resolved?.lat === 'number' && typeof resolved?.lng === 'number'
+
+  if (centred) {
+    query.lat = resolved!.lat as number
+    query.lng = resolved!.lng as number
   }
 
-  if (bounded && radiusMiles !== null) query.radius_miles = radiusMiles
+  /*
+   * A radius needs a centre to be measured from. Sent without `lat`/`lng` the
+   * server has nothing to apply it to, so it is held back until the place has
+   * been geocoded — a town picked from the chips before `locations/resolve`
+   * answers has no coordinates yet.
+   */
+  if (centred && radiusMiles !== null && radiusMiles > 0) query.radius_miles = radiusMiles
 
   return query
 }

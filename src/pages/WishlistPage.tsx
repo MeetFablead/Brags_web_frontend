@@ -6,6 +6,7 @@ import { useToggleWishlist } from '@/hooks/useToggleWishlist'
 import { listingHref } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { loadFollowedBrands, selectFollowedBrands, toggleFollowBrand } from '@/store/brandsSlice'
+import { selectBasketItems } from '@/store/basketSlice'
 import { removeSavedBusiness } from '@/store/savedBusinessesSlice'
 import type { BusinessSummary } from '@/types/catalogue'
 import {
@@ -33,7 +34,19 @@ type ConfirmRemoval =
   | null
 
 export function WishlistPage() {
-  const items = useAppSelector((state) => state.wishlist.items)
+  const saved = useAppSelector((state) => state.wishlist.items)
+  const basket = useAppSelector(selectBasketItems)
+
+  /*
+   * An item sitting in the Basket is no longer something to come back to, so
+   * it drops out of the Wishlist view. It stays in the stored Wishlist: taking
+   * it out of the Basket should put it back where it was, and deleting it here
+   * would make that impossible.
+   */
+  const items = useMemo(() => {
+    const inBasket = new Set(basket.map((line) => line.listing.id))
+    return saved.filter((listing) => !inBasket.has(listing.id))
+  }, [saved, basket])
   const localBusinesses = useAppSelector((state) => state.savedBusinesses.items)
   const followedBrands = useAppSelector(selectFollowedBrands)
   const signedIn = useAppSelector((state) => state.auth.user !== null)
@@ -54,7 +67,14 @@ export function WishlistPage() {
         categoryLabel:
           existing?.categoryLabel ||
           `${brand.follower_count} ${brand.follower_count === 1 ? 'follower' : 'followers'}`,
-        location: existing?.location || brand.bio || 'Followed business',
+        /*
+         * The brand's real location when we have one from the businesses
+         * directory. `customer/brands/followed` returns no location field, so
+         * the bio used to stand in for it — a sentence about the business
+         * under a map pin, and different text from the same business on the
+         * home directory. Blank is better than wrong; the row hides itself.
+         */
+        location: existing?.location?.trim() ?? '',
         logoUrl: brand.avatar_url || existing?.logoUrl || '',
         listingCount: brand.video_count ?? existing?.listingCount ?? 0,
       })
@@ -328,10 +348,12 @@ export function WishlistPage() {
                 <p className="mt-0.5 truncate text-[11px] text-slate-500">
                   {business.categoryLabel}
                 </p>
-                <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400">
-                  <FaLocationDot className="h-2.5 w-2.5" aria-hidden="true" />
-                  {business.location}
-                </p>
+                {business.location && (
+                  <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400">
+                    <FaLocationDot className="h-2.5 w-2.5" aria-hidden="true" />
+                    {business.location}
+                  </p>
+                )}
               </div>
 
               <div className="flex shrink-0 flex-col gap-1.5">
