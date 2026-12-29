@@ -339,6 +339,29 @@ export async function fetchVideoById(id: number, signal?: AbortSignal) {
   return data
 }
 
+/**
+ * Finds the listing carrying a BragTag (brief item 31), so a public URL such
+ * as `/listing/garden-furniture-BR000139` resolves without exposing the
+ * internal database id.
+ *
+ * ⚠ There is no by-tag endpoint yet, so this searches the feed and keeps only
+ * an exact `brags_tag` match — a free-text search can also hit a tag quoted in
+ * a description, which must not open the wrong listing. Replace the body with
+ * a direct lookup once the backend offers one; the signature is written so
+ * callers will not have to change.
+ */
+export async function fetchVideoByBragTag(
+  bragTag: string,
+  signal?: AbortSignal,
+): Promise<VideoItem | null> {
+  const wanted = bragTag.trim().toUpperCase()
+  if (!wanted) return null
+
+  const response = await fetchVideoFeed({ q: wanted, per_page: 50 }, signal)
+  const items = response.data?.items ?? []
+  return items.find((item) => item.brags_tag?.trim().toUpperCase() === wanted) ?? null
+}
+
 export interface VideoCommentReply {
   id: number | string
   author_name?: string

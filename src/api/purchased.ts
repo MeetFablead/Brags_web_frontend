@@ -69,3 +69,28 @@ export async function markPurchasedItem(payload: MarkPurchasedPayload, signal?: 
   )
   return data
 }
+
+export interface RemovePurchasedPayload {
+  video_id: number
+}
+
+/** No `data` — the message is the whole payload: "Item removed from My SHNOUPs." */
+export interface RemovePurchasedResponse {
+  status?: 'success' | 'error'
+  code?: string
+  message?: string
+}
+
+/**
+ * Deletes one record from the purchase history. Requires a bearer token.
+ *
+ * The payload travels in the request body, which DELETE takes under `data` in
+ * Axios — not as a second argument.
+ */
+export async function removePurchasedItem(payload: RemovePurchasedPayload, signal?: AbortSignal) {
+  const { data } = await apiClient.delete<RemovePurchasedResponse>('customer/purchased-items', {
+    data: payload,
+    signal,
+  })
+  return data
+}

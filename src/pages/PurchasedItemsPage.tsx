@@ -1,11 +1,19 @@
 import { PageHeader } from '@/components/layout/PageHeader'
+import { ConfirmDialog } from '@/components/modals/ConfirmDialog'
 import { listingHref } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
-import { clearPurchasedError, loadPurchasedItems, unmarkPurchased } from '@/store/purchasedSlice'
+import {
+  clearPurchasedError,
+  loadPurchasedItems,
+  removePurchasedLine,
+  selectPurchasedRemovingId,
+  unmarkPurchased,
+} from '@/store/purchasedSlice'
+import type { Listing } from '@/types/catalogue'
 import { Search } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FaArrowUpRightFromSquare, FaClockRotateLeft, FaRotateLeft } from 'react-icons/fa6'
+import { FaArrowUpRightFromSquare, FaClockRotateLeft, FaTrash } from 'react-icons/fa6'
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -18,9 +26,28 @@ export function PurchasedItemsPage() {
   const status = useAppSelector((state) => state.purchased.status)
   const error = useAppSelector((state) => state.purchased.error)
   const signedIn = useAppSelector((state) => state.auth.user !== null)
+  const removingId = useAppSelector(selectPurchasedRemovingId)
   const dispatch = useAppDispatch()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'recent' | 'az' | 'za'>('recent')
+  const [confirmDelete, setConfirmDelete] = useState<Listing | null>(null)
+
+  /**
+   * Deleting is permanent, so it goes through the API for a signed-in session
+   * and the row only disappears once the server confirms. Guests, and fixture
+   * listings whose ids are not numeric video ids, keep the local removal.
+   */
+  const deletePurchase = useCallback(
+    (listing: Listing) => {
+      const videoId = Number(listing.id)
+      if (signedIn && Number.isInteger(videoId) && videoId > 0) {
+        void dispatch(removePurchasedLine({ id: listing.id, videoId }))
+        return
+      }
+      dispatch(unmarkPurchased(listing.id))
+    },
+    [dispatch, signedIn],
+  )
 
   // Guests keep a local, persisted list; only a signed-in session has a
   // server-side history to pull.
@@ -188,17 +215,34 @@ export function PurchasedItemsPage() {
 
                 <button
                   type="button"
-                  onClick={() => dispatch(unmarkPurchased(listing.id))}
-                  aria-label={`Remove ${listing.title} from Purchased Items`}
-                  className="grid h-9 w-9 place-items-center rounded-full border border-slate-300 text-slate-500 transition hover:border-red-300 hover:text-red-500"
+                  onClick={() => setConfirmDelete(listing)}
+                  disabled={removingId === listing.id}
+                  aria-label={`Delete ${listing.title} from your purchases`}
+                  title="Delete purchase"
+                  className="grid h-9 w-9 place-items-center rounded-full border border-slate-300 text-slate-500 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                 >
-                  <FaRotateLeft className="h-3 w-3" aria-hidden="true" />
+                  <FaTrash className="h-3 w-3" aria-hidden="true" />
                 </button>
               </div>
             </li>
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={confirmDelete !== null}
+        onClose={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          if (confirmDelete) deletePurchase(confirmDelete)
+        }}
+        title="Delete purchase"
+        message={
+          confirmDelete
+            ? `Remove "${confirmDelete.title}" from your purchases? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete"
+      />
     </div>
   )
 }

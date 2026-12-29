@@ -2,7 +2,7 @@ import { findCouponByCode, formatCouponValue, isCouponRedeemable } from '@/api/c
 import { PlatformShnoupons } from '@/components/catalogue/PlatformShnoupons'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
-import { isRegisteredListing, videoToListing } from '@/lib/videoListing'
+import { isRegisteredListing, listingHref, videoToListing } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectLocationQuery } from '@/store/locationSlice'
 import { selectIsAuthenticated } from '@/store/authSlice'
@@ -267,7 +267,7 @@ function OfferCard({
 }) {
   const [revealed, setRevealed] = useState(false)
   const [copied, setCopied] = useState(false)
-  const to = `/listing/${offer.listing.id}`
+  const to = listingHref(offer.listing)
 
   const onCopy = async () => {
     try {

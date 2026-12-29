@@ -1,5 +1,6 @@
 import { isGenericBrandName } from '@/api/brands'
 import { destinationUrl, playbackUrl, type VideoItem } from '@/api/catalogue'
+import { listingSlug } from '@/lib/bragTag'
 import type {
   BusinessSummary,
   GalleryItem,
@@ -92,8 +93,15 @@ export function formatListingPrice(
  * listing is linked, because a saved item, a seller's own listings and the
  * search results can all contain either kind.
  */
-export function listingHref(listing: Pick<Listing, 'id' | 'source'>): string {
-  return listing.source === 'web-card' ? `/web-card/${listing.id}` : `/listing/${listing.id}`
+export function listingHref(
+  listing: Pick<Listing, 'id' | 'source'> & Partial<Pick<Listing, 'title' | 'bragTag'>>,
+): string {
+  const slug = listingSlug(listing.id, listing.title, listing.bragTag)
+  if (listing.source === 'web-card') return `/web-card/${slug}`
+  // A listing saved to the Basket or Wishlist before BragTags existed has no
+  // tag on its persisted record; `listingSlug` falls back to the id, and the
+  // detail page canonicalises the URL once the record loads.
+  return `/listing/${slug}`
 }
 
 /** A neutral placeholder so a card without media still lays out correctly. */
@@ -335,6 +343,9 @@ export function videoToListing(item: VideoItem): Listing {
     subLabel: isWebCard ? domain || item.website_name?.trim() || 'External website' : undefined,
     sourceDomain: isWebCard ? domain : undefined,
     imageIsPlaceholder: poster === PLACEHOLDER_IMAGE || isGenericArtwork(poster),
+    // Business-published web cards are listings too (brief item 29) and the
+    // backend tags them, so they carry a BragTag like any other record.
+    bragTag: item.brags_tag?.trim() || undefined,
   }
 }
 
@@ -406,6 +417,8 @@ export function videoToListingDetail(item: VideoItem): ListingDetail {
     whatsappUrl: item.has_whatsapp ? item.whatsapp_url?.trim() || undefined : undefined,
     reviewsUrl: item.product_reviews_link?.trim() || undefined,
     description: item.description || item.caption || '',
+    detailedDescription: item.detailed_description?.trim() || undefined,
+    bragTag: item.brags_tag?.trim() || undefined,
     categoryLabel: categoryLabel(item),
     // The API supplies a code but no discount percentage, so the badge shows a
     // neutral label rather than inventing a figure.

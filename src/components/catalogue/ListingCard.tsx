@@ -3,7 +3,7 @@ import { ShnouponAlertDialog } from '@/components/modals/ShnouponAlertDialog'
 import { VideoPreviewModal } from '@/components/modals/VideoPreviewModal'
 import { useIsAppViewport } from '@/hooks/useIsAppViewport'
 import { cn } from '@/lib/cn'
-import { formatListingPrice } from '@/lib/videoListing'
+import { formatListingPrice, listingHref } from '@/lib/videoListing'
 import { useAppSelector } from '@/store'
 import { useAddToBasket } from '@/hooks/useAddToBasket'
 import { useToggleWishlist } from '@/hooks/useToggleWishlist'
@@ -70,7 +70,7 @@ export function ListingCard({ listing, className, showShnouponBadge = false }: L
    * product page. Opening the external site is left to the card's own button,
    * which is the one control that promises to leave Brags.
    */
-  const listingUrl = isWebCard ? `/web-card/${listing.id}` : `/listing/${listing.id}`
+  const listingUrl = listingHref(listing)
   const priceInfo = formatListingPrice(listing, { compactDecimals: true })
 
   // Every call to action but "shop" hands the consumer to the business's own

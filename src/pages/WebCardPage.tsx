@@ -1,10 +1,12 @@
-import { destinationUrl, type VideoItem } from '@/api/catalogue'
+import { destinationUrl, fetchVideoByBragTag, type VideoItem } from '@/api/catalogue'
+import { DetailedDescription } from '@/components/catalogue/DetailedDescription'
 import { ListingComments } from '@/components/catalogue/ListingComments'
 import { SeoHead } from '@/components/common/SeoHead'
 import { BackButton } from '@/components/layout/BackButton'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
 import { ReportContentSheet } from '@/components/modals/ReportContentSheet'
 import { ShnouponAlertDialog } from '@/components/modals/ShnouponAlertDialog'
+import { listingSlug, parseListingParam } from '@/lib/bragTag'
 import { cn } from '@/lib/cn'
 import { formatListingPrice } from '@/lib/videoListing'
 import { useToggleWishlist } from '@/hooks/useToggleWishlist'
@@ -19,7 +21,7 @@ import { selectSiteConfig } from '@/store/cmsSlice'
 import { videoToListing } from '@/lib/videoListing'
 import { Check, Copy, ExternalLink, Globe, Heart } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
 const DEFAULT_DISCLAIMER =
   'Brags lists products and services published by independent businesses. Purchases are made on the business’s own website, and Brags is not a party to the transaction.'
@@ -37,24 +39,69 @@ const DEFAULT_DISCLAIMER =
 export function WebCardPage() {
   const { id } = useParams()
   const dispatch = useAppDispatch()
+  const navigate = useNavigate()
 
   const detail = useAppSelector(selectVideoDetail)
   const status = useAppSelector(selectVideoDetailStatus)
   const error = useAppSelector(selectVideoDetailError)
   const siteConfig = useAppSelector(selectSiteConfig)
 
-  const numericId = id !== undefined && /^\d+$/.test(id) ? Number(id) : null
+  /*
+   * Business-published web cards carry a BragTag like any other listing, so
+   * this route takes the same two forms as `/listing/:id`: the public slug
+   * (`official-website-BR000231`) and the older bare id.
+   */
+  const route = useMemo(() => parseListingParam(id ?? ''), [id])
+  const [resolvedId, setResolvedId] = useState<number | null>(null)
+  const [tagMissing, setTagMissing] = useState(false)
+
+  const numericId = route.id ?? resolvedId
+
+  useEffect(() => {
+    if (!route.bragTag) {
+      setResolvedId(null)
+      setTagMissing(false)
+      return
+    }
+
+    const controller = new AbortController()
+    setTagMissing(false)
+    fetchVideoByBragTag(route.bragTag, controller.signal)
+      .then((found) => {
+        if (controller.signal.aborted) return
+        if (found) setResolvedId(found.id)
+        else setTagMissing(true)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setTagMissing(true)
+      })
+
+    return () => controller.abort()
+  }, [route.bragTag])
 
   useEffect(() => {
     if (numericId !== null) void dispatch(fetchVideoDetail(numericId))
   }, [dispatch, numericId])
 
   // While moving between cards the store still holds the previous one.
-  const item: VideoItem | null = detail !== null && String(detail.id) === id ? detail : null
+  const item: VideoItem | null =
+    detail !== null && numericId !== null && detail.id === numericId ? detail : null
   const listing = useMemo(() => (item ? videoToListing(item) : null), [item])
 
-  const isLoading = numericId !== null && status === 'loading' && item === null
-  const failed = numericId !== null && status === 'failed' && item === null
+  /* Canonicalise `/web-card/231` to its BragTag URL once the record lands. */
+  useEffect(() => {
+    if (!item || id === undefined) return
+    const tag = item.brags_tag?.trim()
+    if (!tag) return
+
+    const canonical = listingSlug(String(item.id), item.title || item.caption, tag)
+    if (canonical !== id) navigate(`/web-card/${canonical}`, { replace: true })
+  }, [item, id, navigate])
+
+  const isResolvingTag = route.bragTag !== undefined && resolvedId === null && !tagMissing
+  const isLoading =
+    item === null && (isResolvingTag || (numericId !== null && status === 'loading'))
+  const failed = item === null && (tagMissing || (numericId !== null && status === 'failed'))
 
   if (isLoading || (!item && !failed && !error)) {
     return (
@@ -138,8 +185,11 @@ function WebCardDetail({ item, disclaimer, priceLabel, listing }: WebCardDetailP
   const discount = item.shnoupon_badge?.trim() || 'Shnoupon available'
   const publisher = item.brand_name || item.brand || item.website_name || ''
   const crumbs = [item.category_name, item.child_category_name].filter(Boolean)
-  // Long-form body when the seller wrote one, else the short description.
-  const body = (item.detailed_description?.trim() || item.description || item.caption || '').trim()
+  // Both bodies show: the short description first, then the seller's optional
+  // long-form copy, unless that only repeats the short one.
+  const shortBody = (item.description || item.caption || '').trim()
+  const longBody = item.detailed_description?.trim() ?? ''
+  const detailedBody = longBody && longBody !== shortBody ? longBody : ''
 
   const copyCode = async () => {
     try {
@@ -329,12 +379,15 @@ function WebCardDetail({ item, disclaimer, priceLabel, listing }: WebCardDetailP
               </div>
             )}
 
-            {body && (
+            {(shortBody || detailedBody) && (
               <section className="mt-6">
                 <h2 className="text-navy-800 text-[15px] font-extrabold">About this link</h2>
-                <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-line text-slate-600">
-                  {body}
-                </p>
+                {shortBody && (
+                  <p className="mt-2.5 text-[13px] leading-relaxed text-slate-600">{shortBody}</p>
+                )}
+                {/* Same block rendering as the listing page, so a business's
+                    bullets and headings read alike on both detail pages. */}
+                {detailedBody && <DetailedDescription text={detailedBody} />}
               </section>
             )}
 

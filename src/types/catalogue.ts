@@ -76,6 +76,12 @@ export interface Listing {
    * The card draws a link preview instead of stretching it to fill the tile.
    */
   imageIsPlaceholder?: boolean
+  /**
+   * The listing's permanent platform-wide reference, e.g. `BR000139`, used in
+   * its public URL. Absent on web cards and on records the backend has not
+   * tagged, in which case the id addresses the listing instead.
+   */
+  bragTag?: string
 }
 
 /** A single image or video in a listing's gallery. */
@@ -123,6 +129,14 @@ export interface ListingDetail {
   whatsappUrl?: string
   reviewsUrl?: string
   description: string
+  /**
+   * The optional long-form body the business writes in the Business Centre
+   * (brief item 32), supporting paragraphs, headings and bullets. Shown under
+   * the short `description`; absent on most records.
+   */
+  detailedDescription?: string
+  /** See `Listing.bragTag`. */
+  bragTag?: string
   categoryLabel: string
   /** Offer attached to the listing; the code is hidden until sign-in. */
   shnoupon?: { discount: string; summary: string; code: string }

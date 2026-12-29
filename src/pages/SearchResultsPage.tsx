@@ -5,12 +5,13 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { FilterSheet } from '@/components/modals/FilterSheet'
 import { LocationPickerSheet } from '@/components/modals/LocationPickerSheet'
 import { suggestedSearches } from '@/data/homeContent'
+import { isBragTag, listingSlug } from '@/lib/bragTag'
 import { cn } from '@/lib/cn'
 import { filterAndSortListings } from '@/lib/filterListings'
 import { emptyFilters, type SearchFilters } from '@/lib/searchFilters'
 import { videoToListing } from '@/lib/videoListing'
 import type { Listing } from '@/types/catalogue'
-import { toApiSort } from '@/api/catalogue'
+import { fetchVideoByBragTag, toApiSort } from '@/api/catalogue'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectLocationQuery, selectRadiusUnit, selectSearchRadius } from '@/store/locationSlice'
 import {
@@ -27,7 +28,7 @@ import {
 } from '@/store/catalogueSlice'
 import type { AiSearchPayload } from '@/api/catalogue'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   FaArrowUpRightFromSquare,
   FaLocationDot,
@@ -59,6 +60,7 @@ function uniqueById(listings: Listing[]): Listing[] {
 
 export function SearchResultsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const query = searchParams.get('q')?.trim() ?? ''
   const mode: Mode = searchParams.get('mode') === 'classic' ? 'classic' : 'ai'
 
@@ -70,6 +72,31 @@ export function SearchResultsPage() {
   })
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [locationOpen, setLocationOpen] = useState(false)
+
+  /*
+   * A BragTag is an exact reference, not a search term (brief item 31), so
+   * typing `BR000139` opens that listing instead of ranking results around it.
+   * An unknown tag falls through to the ordinary search rather than dead-ending
+   * — the free-text search may still find it quoted in a description.
+   */
+  useEffect(() => {
+    if (!isBragTag(query)) return
+
+    const controller = new AbortController()
+    fetchVideoByBragTag(query, controller.signal)
+      .then((item) => {
+        if (controller.signal.aborted || !item) return
+        navigate(
+          `/listing/${listingSlug(String(item.id), item.title || item.caption, item.brags_tag)}`,
+          { replace: true },
+        )
+      })
+      .catch(() => {
+        // Falls back to the search results already being fetched below.
+      })
+
+    return () => controller.abort()
+  }, [query, navigate])
 
   const setMode = (next: Mode) => {
     const params = new URLSearchParams(searchParams)

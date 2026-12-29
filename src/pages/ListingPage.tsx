@@ -1,7 +1,9 @@
+import { fetchVideoByBragTag } from '@/api/catalogue'
 import { ListingDetailPanel } from '@/components/catalogue/ListingDetailPanel'
 import { SeoHead } from '@/components/common/SeoHead'
 import { BackButton } from '@/components/layout/BackButton'
 import { getListing } from '@/data/listingContent'
+import { listingSlug, parseListingParam } from '@/lib/bragTag'
 import { videoToListingDetail } from '@/lib/videoListing'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { recordListingView } from '@/store/recentlyViewedSlice'
@@ -11,20 +13,53 @@ import {
   selectVideoDetailError,
   selectVideoDetailStatus,
 } from '@/store/catalogueSlice'
-import { useEffect, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 
 export function ListingPage() {
   const { id } = useParams()
   const dispatch = useAppDispatch()
+  const navigate = useNavigate()
 
   const detail = useAppSelector(selectVideoDetail)
   const status = useAppSelector(selectVideoDetailStatus)
   const error = useAppSelector(selectVideoDetailError)
 
-  // The route carries the feed item's numeric id; anything else falls back to
-  // the static fixture rather than calling the API with a bad path.
-  const numericId = id !== undefined && /^\d+$/.test(id) ? Number(id) : null
+  /*
+   * The route carries either the public BragTag slug
+   * (`garden-furniture-BR000139`) or, from an older link, the bare database id
+   * (`139`). Anything else falls back to the static fixture rather than
+   * calling the API with a bad path.
+   */
+  const route = useMemo(() => parseListingParam(id ?? ''), [id])
+  /** The id a BragTag resolved to, once the lookup has returned. */
+  const [resolvedId, setResolvedId] = useState<number | null>(null)
+  const [tagMissing, setTagMissing] = useState(false)
+
+  const numericId = route.id ?? resolvedId
+
+  // A BragTag has to be turned into an id before the detail can be fetched.
+  useEffect(() => {
+    if (!route.bragTag) {
+      setResolvedId(null)
+      setTagMissing(false)
+      return
+    }
+
+    const controller = new AbortController()
+    setTagMissing(false)
+    fetchVideoByBragTag(route.bragTag, controller.signal)
+      .then((item) => {
+        if (controller.signal.aborted) return
+        if (item) setResolvedId(item.id)
+        else setTagMissing(true)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setTagMissing(true)
+      })
+
+    return () => controller.abort()
+  }, [route.bragTag])
 
   useEffect(() => {
     if (numericId !== null) {
@@ -41,12 +76,34 @@ export function ListingPage() {
   }, [dispatch, numericId])
 
   // While moving between listings the store still holds the previous one.
-  const current = detail !== null && String(detail.id) === id ? detail : null
+  const current = detail !== null && numericId !== null && detail.id === numericId ? detail : null
+
+  /*
+   * An old `/listing/139` link keeps working, but the canonical BragTag URL
+   * replaces it in history once the record arrives, so sharing from here
+   * passes on the permanent reference rather than an internal id. `replace`
+   * keeps the Back button pointing at wherever the consumer came from.
+   */
+  useEffect(() => {
+    if (!current || id === undefined) return
+    const tag = current.brags_tag?.trim()
+    if (!tag || current.is_web_card) return
+
+    const canonical = listingSlug(String(current.id), current.title || current.caption, tag)
+    if (canonical !== id) {
+      navigate(`/listing/${canonical}`, { replace: true })
+    }
+  }, [current, id, navigate])
 
   const listing = useMemo(() => (current ? videoToListingDetail(current) : null), [current])
 
-  const isLoading = numericId !== null && status === 'loading' && listing === null
-  const failed = numericId !== null && status === 'failed' && listing === null
+  /** A BragTag still being turned into an id reads as loading, not as absent. */
+  const isResolvingTag = route.bragTag !== undefined && resolvedId === null && !tagMissing
+
+  const isLoading =
+    listing === null && (isResolvingTag || (numericId !== null && status === 'loading'))
+  const failed =
+    listing === null && (tagMissing || (numericId !== null && status === 'failed'))
 
   return (
     <div className="mx-auto w-full max-w-[1280px] px-4 pt-4 pb-10">

@@ -1,4 +1,5 @@
 import { AskWynListingWidget } from '@/components/catalogue/AskWynListingWidget'
+import { DetailedDescription } from '@/components/catalogue/DetailedDescription'
 import { ListingComments } from '@/components/catalogue/ListingComments'
 import { ListingGallery } from '@/components/catalogue/ListingGallery'
 import { GuestLoginPrompt } from '@/components/modals/GuestLoginPrompt'
@@ -89,6 +90,12 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
   const cta = CTA_COPY[listing.cta]
   const CtaIcon = cta.icon
   const priceInfo = formatListingPrice(listing)
+
+  // Businesses sometimes paste the short description into the long field too;
+  // rendering it twice reads as a bug, so the second copy is dropped.
+  const shortBody = listing.description?.trim() ?? ''
+  const longBody = listing.detailedDescription?.trim() ?? ''
+  const detailedBody = longBody && longBody !== shortBody ? longBody : ''
 
   /** Runs `action` when signed in, otherwise opens the guest prompt. */
   const guarded = (reason: GuestGate, action: () => void) => () => {
@@ -244,9 +251,22 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
             </div>
           )}
 
-          {listing.description && (
-            <p className="mt-3.5 text-[13px] leading-relaxed text-slate-600">
-              {listing.description}
+          {/*
+            Both bodies show on the Brags detail page: the short description
+            (what the cards and Shnoup keep) sits directly under the price, and
+            the business's optional long-form copy follows under its own
+            heading. The long copy is skipped when it only repeats the short.
+          */}
+          {shortBody && (
+            <p className="mt-3.5 text-[13px] leading-relaxed text-slate-600">{shortBody}</p>
+          )}
+
+          {detailedBody && <DetailedDescription text={detailedBody} />}
+
+          {listing.bragTag && (
+            <p className="mt-3 text-[11px] text-slate-400">
+              BragTag{' '}
+              <span className="font-semibold tracking-wide text-slate-500">{listing.bragTag}</span>
             </p>
           )}
 

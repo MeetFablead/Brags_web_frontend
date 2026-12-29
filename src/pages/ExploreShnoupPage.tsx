@@ -94,7 +94,8 @@ export function ExploreShnoupPage() {
         <div className="mt-6 flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={openShnoup}
+            // Wrapped, so the click event is not passed as the deep-link path.
+            onClick={() => openShnoup()}
             className="text-navy-900 flex items-center gap-2 rounded-full bg-white px-6 py-3 text-[13px] font-bold transition hover:bg-slate-100"
           >
             <FaMobileScreenButton className="h-3.5 w-3.5" aria-hidden="true" />
