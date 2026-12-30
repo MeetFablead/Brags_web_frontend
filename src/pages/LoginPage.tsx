@@ -1,4 +1,11 @@
-import { AuthDivider, AuthShell, AuthSubmit, SocialSignIn } from '@/components/auth/AuthShell'
+import {
+  AuthDivider,
+  AuthShell,
+  AuthSubmit,
+  BUSINESS_CENTRE_LOGIN_URL,
+  BusinessSellerLink,
+  SocialSignIn,
+} from '@/components/auth/AuthShell'
 import { FormField } from '@/components/auth/FormField'
 import { cn } from '@/lib/cn'
 import { useAppDispatch, useAppSelector } from '@/store'
@@ -82,10 +89,13 @@ export function LoginPage() {
       intro="Sign in to reveal Shnoupon codes and sync your Wishlist and Basket."
       footer={
         <>
-          New to Brags?{' '}
-          <Link to="/register" className="text-accent-600 font-bold hover:underline">
-            Create a free account
-          </Link>
+          <p>
+            New to Brags?{' '}
+            <Link to="/register" className="text-accent-600 font-bold hover:underline">
+              Create a free account
+            </Link>
+          </p>
+          <BusinessSellerLink href={BUSINESS_CENTRE_LOGIN_URL} />
         </>
       }
     >

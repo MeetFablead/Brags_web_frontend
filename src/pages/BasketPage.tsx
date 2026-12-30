@@ -292,15 +292,21 @@ export function BasketPage() {
                   </div>
 
                   <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
-                    <a
-                      href="https://example.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="bg-website hover:bg-website-hover text-navy-900 flex items-center gap-2 rounded-full px-4 py-2 text-[12px] font-bold transition"
-                    >
-                      <FaArrowUpRightFromSquare className="h-3 w-3" aria-hidden="true" />
-                      View &amp; Buy
-                    </a>
+                    {/* The business's own page for this listing. Guarded: the
+                      API sends "" for `destination_link` on plenty of records,
+                      and an anchor with no href is a dead control — the same
+                      check `ListingDetailPanel` makes. */}
+                    {listing.externalUrl?.trim() && (
+                      <a
+                        href={listing.externalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-website hover:bg-website-hover text-navy-900 flex items-center gap-2 rounded-full px-4 py-2 text-[12px] font-bold transition"
+                      >
+                        <FaArrowUpRightFromSquare className="h-3 w-3" aria-hidden="true" />
+                        View &amp; Buy
+                      </a>
+                    )}
 
                     <button
                       type="button"

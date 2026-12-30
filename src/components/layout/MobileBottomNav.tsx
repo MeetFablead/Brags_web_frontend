@@ -2,6 +2,7 @@ import shnoupSwipeLogo from '@/assets/shnoup_logo.png'
 import { ExploreShnoupSheet } from '@/components/modals/ExploreShnoupSheet'
 import { cn } from '@/lib/cn'
 import { useAppSelector } from '@/store'
+import { selectVisibleWishlistCount } from '@/store/wishlistSlice'
 import { Heart, Home, ShoppingBasket, User } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
@@ -21,7 +22,8 @@ import { NavLink } from 'react-router-dom'
  */
 export function MobileBottomNav() {
   const [shnoupOpen, setShnoupOpen] = useState(false)
-  const wishlistCount = useAppSelector((state) => state.wishlist.items.length)
+  // Matches the Wishlist page, which hides items that are in the Basket.
+  const wishlistCount = useAppSelector(selectVisibleWishlistCount)
   const basketCount = useAppSelector((state) => state.basket.items.length)
 
   return (

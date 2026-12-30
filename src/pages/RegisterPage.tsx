@@ -3,6 +3,8 @@ import {
   AuthLegalNote,
   AuthShell,
   AuthSubmit,
+  BUSINESS_CENTRE_REGISTER_URL,
+  BusinessSellerLink,
   SocialSignIn,
 } from '@/components/auth/AuthShell'
 import { FormField } from '@/components/auth/FormField'
@@ -101,10 +103,13 @@ export function RegisterPage() {
       intro="One account covers both Brags and Shnoup."
       footer={
         <>
-          Already have an account?{' '}
-          <Link to="/signin" className="text-accent-600 font-bold hover:underline">
-            Sign In
-          </Link>
+          <p>
+            Already have an account?{' '}
+            <Link to="/signin" className="text-accent-600 font-bold hover:underline">
+              Sign In
+            </Link>
+          </p>
+          <BusinessSellerLink href={BUSINESS_CENTRE_REGISTER_URL} />
         </>
       }
     >

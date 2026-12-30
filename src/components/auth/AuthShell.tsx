@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '@/store'
 import { loginWithApple, loginWithGoogle, selectAuthStatus } from '@/store/authSlice'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
+import { FaBriefcase } from 'react-icons/fa6'
 import { Link, useNavigate } from 'react-router-dom'
 
 /** The BRAGS wordmark flanked by rules, as the auth screens are drawn. */
@@ -312,6 +313,33 @@ export function AuthLegalNote() {
       </Link>
       .
     </p>
+  )
+}
+
+/**
+ * The shared Business Centre, a separate application — so these leave the
+ * consumer site rather than routing in-app. The consumer screen decides
+ * which door it opens: Sign In sends a business to the Centre's login,
+ * Create Account to its registration.
+ */
+export const BUSINESS_CENTRE_LOGIN_URL = 'https://staging.shnoup.com/brags-business/login'
+export const BUSINESS_CENTRE_REGISTER_URL = 'https://staging.shnoup.com/brags-business/register'
+
+/**
+ * "Business / Seller", the way out of the consumer sign-in flow — the same
+ * option the app offers beneath its sign-in card.
+ */
+export function BusinessSellerLink({ href }: { href: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="hover:border-accent-400 hover:text-accent-600 mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-[12px] font-semibold text-slate-700 transition"
+    >
+      <FaBriefcase className="h-3.5 w-3.5" aria-hidden="true" />
+      Business / Seller
+    </a>
   )
 }
 

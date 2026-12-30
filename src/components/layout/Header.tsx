@@ -7,6 +7,7 @@ import { Bell, ChevronDown, Heart, MapPin, Mic, Search, ShoppingBasket, User } f
 import { useAppDispatch, useAppSelector } from '@/store'
 import { selectSiteConfig } from '@/store/cmsSlice'
 import { selectSelectedLocation, setSelectedLocation } from '@/store/locationSlice'
+import { selectVisibleWishlistCount } from '@/store/wishlistSlice'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -26,7 +27,8 @@ export function Header() {
   const location = useAppSelector(selectSelectedLocation)
   const setLocation = (next: string) => dispatch(setSelectedLocation(next))
   const siteConfig = useAppSelector(selectSiteConfig)
-  const wishlistCount = useAppSelector((state) => state.wishlist.items.length)
+  // Matches the Wishlist page, which hides items that are in the Basket.
+  const wishlistCount = useAppSelector(selectVisibleWishlistCount)
   const basketCount = useAppSelector((state) => state.basket.items.length)
   // Server-owned: zero for guests, since the feed is only fetched when signed in.
   const unreadCount = useAppSelector((state) => state.notifications.unreadCount)

@@ -129,7 +129,7 @@ export function ListingDetailPanel({ listing }: { listing: ListingDetail }) {
   return (
     <section className="bg-tile rounded-2xl border border-slate-200 p-4 sm:p-5">
       <h2 className="text-navy-800 mb-4 text-base font-extrabold sm:text-lg">
-        Listing page &ndash; example
+        Listing page  
       </h2>
 
       <div className="grid items-start gap-6 rounded-xl bg-white p-4 lg:grid-cols-2 lg:gap-8 lg:p-6">

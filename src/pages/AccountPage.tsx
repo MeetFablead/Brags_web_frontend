@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { ExploreShnoupSheet } from '@/components/modals/ExploreShnoupSheet'
 import { useAppDispatch, useAppSelector } from '@/store'
 import { logoutAccount, selectAuthStatus, signIn } from '@/store/authSlice'
+import { selectVisibleWishlistCount } from '@/store/wishlistSlice'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -24,7 +25,8 @@ import { Loader2 } from 'lucide-react'
 /** Screen 17 — Account & Settings. */
 export function AccountPage() {
   const user = useAppSelector((state) => state.auth.user)
-  const wishlistCount = useAppSelector((state) => state.wishlist.items.length)
+  // Matches the Wishlist page, which hides items that are in the Basket.
+  const wishlistCount = useAppSelector(selectVisibleWishlistCount)
   const savedBusinessCount = useAppSelector((state) => state.savedBusinesses.items.length)
   const basketCount = useAppSelector((state) => state.basket.items.length)
   const purchasedCount = useAppSelector((state) => state.purchased.items.length)

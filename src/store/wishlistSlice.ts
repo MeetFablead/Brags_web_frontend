@@ -350,4 +350,20 @@ export const selectWishlistStatus = (state: RootState) => state.wishlist.status
 export const selectWishlistError = (state: RootState) => state.wishlist.error
 export const selectWishlistSavingId = (state: RootState) => state.wishlist.savingId
 
+/**
+ * The items the Wishlist page actually lists: an item that is also in the
+ * Basket is hidden there, because it is no longer something to come back to.
+ *
+ * It stays in the stored Wishlist — taking it out of the Basket puts it back —
+ * so `state.wishlist.items` is the wrong thing to count anywhere the consumer
+ * can compare the number with the page. Every badge and summary uses this.
+ */
+export const selectVisibleWishlistCount = (state: RootState) => {
+  const inBasket = new Set(state.basket.items.map((line) => line.listing.id))
+  return state.wishlist.items.reduce(
+    (count, listing) => (inBasket.has(listing.id) ? count : count + 1),
+    0,
+  )
+}
+
 export default wishlistSlice.reducer
