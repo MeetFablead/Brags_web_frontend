@@ -12,12 +12,28 @@ export interface FooterColumn {
   links: SiteNavLink[]
 }
 
+/**
+ * The footer's own subscribe block. Separate from the homepage newsletter
+ * strip: it is part of the site chrome, so it is served with the site config
+ * and is present on every page, not only the homepage.
+ */
+export interface FooterNewsletterContent {
+  heading?: string
+  subtitle?: string
+  placeholder?: string
+  cta_label?: string
+  success_text?: string
+  visible?: boolean
+}
+
 export interface SiteConfig {
   logo_url?: string
+  logo_alt?: string
   tagline?: string
   navigation_links?: SiteNavLink[]
   social_links?: Record<string, string>
   footer_columns?: FooterColumn[]
+  footer_newsletter?: FooterNewsletterContent
   copyright_text?: string
   disclaimer?: string
   listing_disclaimer?: string

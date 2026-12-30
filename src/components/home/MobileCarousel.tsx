@@ -10,8 +10,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 export const CAROUSEL_ITEM =
   'shrink-0 snap-start w-40 sm:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-5rem)/6)]'
 
+/*
+ * Hidden below `sm`: on a phone the row is swiped, and the arrows only sat on
+ * top of the cards. From a tablet up, where there is no swipe, they stay.
+ */
 const ARROW_CLASS =
-  'absolute top-1/2 z-10 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-md transition hover:bg-white active:scale-95 sm:h-9 sm:w-9'
+  'absolute top-1/2 z-10 hidden h-8 w-8 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-md transition hover:bg-white active:scale-95 sm:grid sm:h-9 sm:w-9'
 
 interface MobileCarouselProps {
   label: string
